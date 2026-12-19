@@ -36,3 +36,4 @@ tsconfig.tsbuildinfo
 
 # Keep the example env file
 !.env.example
+.vercel

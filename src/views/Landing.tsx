@@ -50,7 +50,7 @@ const Landing = () => {
       <h1 className="greeting">
         {greetingFor(new Date().getHours())}, {name}.
       </h1>
-      <p className="greeting-sub">Here&apos;s what&apos;s on deck for today.</p>
+      <p className="greeting-sub">Here&apos;s what&apos;s on deck for today. (Now built on a Mac!)</p>
 
       <form className="ask-bar" onSubmit={handleAsk}>
         <input
