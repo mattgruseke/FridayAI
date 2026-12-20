@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/auth";
 import { householdMemberIds } from "@/lib/household";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode } from "@/lib/local";
+import { isUploadRequest, startDirectUpload } from "@/lib/directUpload";
+import type { UploadRequest } from "@/lib/directUpload";
 import {
   isHouseholdReceiptPath,
   jsonResponse,
@@ -20,14 +22,20 @@ import {
 // `home-records` storage bucket under <user id>/ (see supabase/schema.sql), or
 // .local-data/home-records/ in local mode. Records save the returned name and path.
 
-// POST /api/home/receipts — multipart form with a `file` field
-// Returns { name, path }
+// POST /api/home/receipts
+//   JSON { name, type, size } → { name, path, bucket, token }: the browser then uploads
+//   the file straight to storage (lib/directUpload.ts).
+//   Multipart form with a `file` field (local mode) → { name, path }
 export async function POST(request: Request) {
   const { user, errorResponse } = await requireUser();
   if (errorResponse) return errorResponse;
 
-  const file = (await request.formData()).get("file");
-  if (!(file instanceof File)) return jsonResponse({ message: "No file uploaded" }, 400);
+  const isJson = request.headers.get("content-type")?.includes("application/json");
+  const details = isJson ? await request.json() : (await request.formData()).get("file");
+  if (isJson ? !isUploadRequest(details) : !(details instanceof File)) {
+    return jsonResponse({ message: "No file uploaded" }, 400);
+  }
+  const file = details as File | UploadRequest;
 
   const ext = Object.keys(RECEIPT_TYPES).find((key) => RECEIPT_TYPES[key] === file.type);
   if (!ext) return jsonResponse({ message: `${file.name}: upload a PDF or a photo (JPG, PNG, HEIC)` }, 400);
@@ -35,6 +43,12 @@ export async function POST(request: Request) {
 
   const storagePath = `${user!.id}/${randomUUID()}.${ext}`;
   const name = file.name.slice(0, 200) || `receipt.${ext}`;
+
+  if (isJson) {
+    if (isLocalMode) return jsonResponse({ message: "Upload the file itself in local mode" }, 400);
+    return startDirectUpload(RECEIPTS_BUCKET, storagePath, name);
+  }
+  if (!(file instanceof File)) return jsonResponse({ message: "No file uploaded" }, 400);
 
   if (isLocalMode) {
     const target = path.join(localReceiptsDir, storagePath);

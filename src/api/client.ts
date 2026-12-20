@@ -59,6 +59,36 @@ const fetchAPI = async <T>(
   }
 };
 
+// Uploads a file through one of the upload endpoints. With Supabase, the endpoint
+// checks the file's details and returns a one-time pass, and the file goes straight
+// to storage, so big files don't hit the server's size limit (lib/directUpload.ts).
+// In local mode the file itself is posted.
+const uploadFile = async (endpoint: string, file: File): Promise<{ name: string; path: string }> => {
+  const direct = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const form = new FormData();
+  if (!direct) form.append("file", file);
+  const res = await fetch(`${API_URL}${endpoint}`, {
+    method: "POST",
+    credentials: "include",
+    ...(direct
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),
+        }
+      : { body: form }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || "Upload failed");
+  if (!direct) return data;
+
+  const { createClient } = await import("@/lib/supabase/client");
+  const { error } = await createClient()
+    .storage.from(data.bucket)
+    .uploadToSignedUrl(data.path, data.token, file, { contentType: file.type });
+  if (error) throw new Error(`Upload failed: ${error.message}`);
+  return { name: data.name, path: data.path };
+};
+
 type QueryParams = Record<string, string | number | boolean>;
 
 const toQueryString = (params: QueryParams) =>
@@ -182,19 +212,7 @@ export const intakeAPI = {
   get: (agent: string) =>
     fetchAPI<Intake | null>(`/intake?${toQueryString({ agent })}`),
 
-  // Multipart upload, so this bypasses fetchAPI's JSON body handling.
-  uploadReport: async (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch(`${API_URL}/intake/report`, {
-      method: "POST",
-      body: form,
-      credentials: "include",
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || "Upload failed");
-    return data as { name: string; path: string };
-  },
+  uploadReport: (file: File) => uploadFile("/intake/report", file),
 
   deleteReport: (path: string) =>
     fetchAPI(`/intake/report?${toQueryString({ path })}`, { method: "DELETE" }),
@@ -362,19 +380,7 @@ export const homeAPI = {
   services: recordsAPI<MaintenanceService, MaintenanceServiceInput>("/home/maintenance/services"),
   providers: recordsAPI<ServiceProvider, ServiceProviderInput>("/home/providers"),
 
-  // Multipart upload, so this bypasses fetchAPI's JSON body handling.
-  uploadReceipt: async (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch(`${API_URL}/home/receipts`, {
-      method: "POST",
-      body: form,
-      credentials: "include",
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || "Upload failed");
-    return data as Receipt;
-  },
+  uploadReceipt: (file: File): Promise<Receipt> => uploadFile("/home/receipts", file),
 
   deleteReceipt: (path: string) =>
     fetchAPI(`/home/receipts?${toQueryString({ path })}`, { method: "DELETE" }),

@@ -415,7 +415,7 @@ const Intake = () => {
                 <span className="report-drop-title">
                   {uploading ? "Uploading…" : "Choose your inspection report"}
                 </span>
-                <span className="report-drop-sub">PDF or photos (JPG, PNG, HEIC), up to 25 MB</span>
+                <span className="report-drop-sub">PDF or photos (JPG, PNG, HEIC), up to 50 MB</span>
                 <input type="file" accept={REPORT_ACCEPT} onChange={handleUpload} hidden disabled={uploading} />
               </label>
             )}
