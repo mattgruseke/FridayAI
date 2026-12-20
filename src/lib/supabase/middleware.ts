@@ -57,7 +57,7 @@ export async function updateSession(request: NextRequest) {
   // Everything is protected except the landing and auth pages. API routes do their
   // own checks (requireUser) and return 401 JSON instead of a redirect.
   const isPublicRoute = request.nextUrl.pathname.match(
-    /^\/(welcome|login|signup|reset-password|api)(\/|$)/
+    /^\/(welcome|privacy|login|signup|reset-password|api)(\/|$)/
   );
 
   if (!user && !isPublicRoute) {

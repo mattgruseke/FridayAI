@@ -950,3 +950,84 @@ button.wp-cell:hover {
     padding-right: 14px;
   }
 }
+
+/* ── Outside calendars (Google etc.), read-only ───────────────────────── */
+.fc-chip--feed {
+  font-weight: 600;
+  cursor: default;
+}
+
+.fc-feeds > * {
+  grid-column: 1 / -1;
+}
+
+.fc-feed-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.fc-feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fc-feed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.fc-feed-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.fc-feed-error {
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.fc-feed-help {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.fc-feed-help summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+
+.fc-feed-help ol {
+  margin: 8px 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.fc-feed-colors {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.fc-feed-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.fc-feed-swatch--on {
+  border-color: var(--text);
+}
+
+.fc-feed-warning {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--danger);
+}

@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import api from "../api/client";
 import type { Item } from "../api/client";
 import { useToast } from "../hooks/useToast";
+import WeatherCard from "../components/WeatherCard";
 
 // The Dashboard, and the signed-in landing page for now: greeting, ask bar, and
 // "On your radar" — open tasks, highest priority first.
@@ -81,6 +82,8 @@ const Landing = () => {
           Teach you something
         </Link>
       </div>
+
+      <WeatherCard />
 
       <div className="radar-label">On your radar</div>
       {items === null ? (

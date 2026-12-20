@@ -28,6 +28,9 @@ export const PERSON_COLORS = [
   { hex: "#64748B", ink: "#FFFFFF" },
 ];
 
+// Colors for outside calendars (Google etc.), blue first.
+export const FEED_COLORS = PERSON_COLORS.slice(1).map((c) => c.hex);
+
 export const inkFor = (hex: string) => PERSON_COLORS.find((c) => c.hex === hex)?.ink ?? "#FFFFFF";
 
 export const SUGGESTED_PEOPLE = ["Georgia", "Me", "Both of us", "Nanny", "Preschool", "My mom", "Mother-in-law"];

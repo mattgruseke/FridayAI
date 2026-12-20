@@ -2,6 +2,7 @@ import axios from "axios";
 import type { Cuisine, Occasion, Service } from "@/config/restaurants";
 import type { ImprovementType } from "@/config/homeRecords";
 import type { MediaKind, Vibe } from "@/config/entertainment";
+import type { Weather } from "@/config/weather";
 import type { IngredientGroup, MealCuisine, MealKind, MealMethod } from "@/config/meals";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -431,8 +432,42 @@ export type ChildcareOverride = {
 
 export type ChildcareOverrideInput = Omit<ChildcareOverride, "id" | "created_at">;
 
+// An outside calendar (Google, Apple, Outlook) subscribed to by its private .ics link.
+// The server only ever sends back the link's host, never the link itself.
+export type CalendarFeed = {
+  id: string;
+  name: string;
+  url: string;
+  color: string;
+  created_at: string;
+};
+
+export type CalendarFeedInput = Omit<CalendarFeed, "id" | "created_at">;
+
+// One occurrence of an event from an outside calendar. Read-only.
+export type FeedEvent = {
+  id: string;
+  feed_id: string;
+  title: string;
+  date: string; // YYYY-MM-DD on your clock
+  start_time: string | null; // HH:MM; null means all day
+  end_time: string | null; // HH:MM, only when it ends the same day
+  location: string | null;
+};
+
 export const calendarAPI = {
   events: recordsAPI<CalendarEvent, CalendarEventInput>("/calendar/events"),
+  feeds: recordsAPI<CalendarFeed, CalendarFeedInput>("/calendar/feeds"),
+  // Events from every subscribed calendar between from and to (YYYY-MM-DD). A feed that
+  // couldn't be read is listed in failed, so the page can say so.
+  feedEvents: (from: string, to: string) =>
+    fetchAPI<{ events: FeedEvent[]; failed: { feed_id: string; message: string }[] }>(
+      `/calendar/feeds/events?${toQueryString({
+        from,
+        to,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      })}`
+    ),
   people: recordsAPI<ChildcarePerson, ChildcarePersonInput>("/childcare/people"),
   schedules: recordsAPI<ChildcareSchedule, ChildcareScheduleInput>("/childcare/schedules"),
   overrides: recordsAPI<ChildcareOverride, ChildcareOverrideInput>("/childcare/overrides"),
@@ -653,6 +688,14 @@ export const notificationsAPI = {
     }),
 };
 
+// Weather API — Open-Meteo forecast at the home address, or at lat/lon if given
+export type WeatherResult = Weather | { needs_location: true };
+
+export const weatherAPI = {
+  get: (where?: { lat: number; lon: number }) =>
+    fetchAPI<WeatherResult>(where ? `/weather?${toQueryString(where)}` : "/weather"),
+};
+
 // Export combined API object
 export const api = {
   items: itemsAPI,
@@ -668,6 +711,7 @@ export const api = {
   watchlist: recordsAPI<WatchItem, WatchItemInput>("/watchlist"),
   profile: profileAPI,
   notifications: notificationsAPI,
+  weather: weatherAPI,
 };
 
 export default api;

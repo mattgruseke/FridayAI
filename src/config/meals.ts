@@ -17,7 +17,8 @@ export const MEAL_KINDS = [
 export const EXTRA_KINDS = MEAL_KINDS.filter((k) => k.id !== "meal");
 
 export const MEAL_METHODS = [
-  { id: "crockpot", label: "Crock pot" },
+  { id: "crockpot", label: "Crock pot / slow cooker" },
+  { id: "air_fryer", label: "Air fryer" },
   { id: "night_before", label: "Prep the night before" },
   { id: "grill", label: "Grilling" },
   { id: "stovetop", label: "Stovetop" },

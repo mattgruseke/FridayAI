@@ -812,3 +812,29 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- ─── Calendar subscriptions (2026-12-20) ────────────────────────────────────
+-- Outside calendars shown read-only on /calendar: a Google Calendar's "secret
+-- address in iCal format" (or an Apple/Outlook .ics link). The url is a secret
+-- (anyone with it can read that calendar), so only its owner can read the row.
+create table if not exists public.calendar_feeds (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name       text not null check (char_length(name) between 1 and 80),
+  url        text not null check (url ~* '^https://' and char_length(url) <= 2000),
+  color      text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists calendar_feeds_user_id_idx on public.calendar_feeds (user_id);
+
+alter table public.calendar_feeds enable row level security;
+
+create policy "Users read own calendar feeds" on public.calendar_feeds
+  for select using (auth.uid() = user_id);
+create policy "Users create own calendar feeds" on public.calendar_feeds
+  for insert with check (auth.uid() = user_id);
+create policy "Users update own calendar feeds" on public.calendar_feeds
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users delete own calendar feeds" on public.calendar_feeds
+  for delete using (auth.uid() = user_id);

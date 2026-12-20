@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import api from "../api/client";
-import type { CalendarEvent, CalendarEventInput, Item } from "../api/client";
+import type { CalendarEvent, CalendarEventInput, CalendarFeed, FeedEvent, Item } from "../api/client";
 import {
   addDays,
   addMonthsToMonth,
@@ -14,6 +14,7 @@ import {
   formatTime,
   holidaysInYear,
   holidaysOn,
+  inkFor,
   monthGrid,
   normalizeTime,
   startOfMonth,
@@ -29,6 +30,7 @@ import { formatDate, today } from "../config/homeRecords";
 import { getErrorMessage } from "../lib/errors";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
+import CalendarFeeds from "./CalendarFeeds";
 
 const UPCOMING_DAYS = 90;
 const UPCOMING_LIMIT = 8;
@@ -244,6 +246,8 @@ const DayCell = ({
   outside,
   showFree,
   events,
+  feedEvents,
+  feeds,
   tasks,
   onAdd,
   onOpenEvent,
@@ -255,6 +259,8 @@ const DayCell = ({
   outside?: boolean;
   showFree?: boolean;
   events: CalendarEvent[];
+  feedEvents: FeedEvent[];
+  feeds: Map<string, CalendarFeed>;
   tasks: Item[];
   onAdd: () => void;
   onOpenEvent: (event: CalendarEvent) => void;
@@ -300,6 +306,24 @@ const DayCell = ({
         {event.title}
       </button>
     ))}
+    {feedEvents.map((event) => {
+      const feed = feeds.get(event.feed_id);
+      const when = event.start_time
+        ? `${formatTime(event.start_time)}${event.end_time ? `–${formatTime(event.end_time)}` : ""}`
+        : "All day";
+      return (
+        <div
+          key={event.id}
+          className="fc-chip fc-chip--feed"
+          style={{ background: feed?.color, color: feed ? inkFor(feed.color) : undefined }}
+          title={[event.title, when, event.location, feed && `From ${feed.name}`].filter(Boolean).join("\n")}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {event.start_time && <span className="fc-chip-time">{formatTime(event.start_time)} </span>}
+          {event.title}
+        </div>
+      );
+    })}
     {tasks.map((task) => (
       <button
         key={task.id}
@@ -315,7 +339,7 @@ const DayCell = ({
         {task.title}
       </button>
     ))}
-    {showFree && events.length === 0 && tasks.every((t) => t.done) && <span className="fc-free">Free</span>}
+    {showFree && events.length === 0 && feedEvents.length === 0 && tasks.every((t) => t.done) && <span className="fc-free">Free</span>}
   </div>
 );
 
@@ -328,6 +352,17 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
   const [open, setOpen] = useState<OpenForm>(null);
   const [tasks, setTasks] = useState<Item[]>([]);
   const [openTask, setOpenTask] = useState<Item | null>(null);
+  const [feeds, setFeeds] = useState<CalendarFeed[]>([]);
+  const [feedEvents, setFeedEvents] = useState<FeedEvent[]>([]);
+  const [failedFeeds, setFailedFeeds] = useState<Map<string, string>>(new Map());
+  const [showFeeds, setShowFeeds] = useState(false);
+
+  useEffect(() => {
+    api.calendar.feeds
+      .getAll()
+      .then(setFeeds)
+      .catch(() => setFeeds([]));
+  }, []);
 
   useEffect(() => {
     Promise.all([api.calendar.events.getAll(), api.items.getAll()])
@@ -346,6 +381,17 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
     map.forEach((list) => list.sort(byTime));
     return map;
   }, [events]);
+
+  const feedsById = useMemo(() => new Map(feeds.map((f) => [f.id, f])), [feeds]);
+
+  const feedEventsByDate = useMemo(() => {
+    const map = new Map<string, FeedEvent[]>();
+    for (const event of feedEvents) {
+      if (feedsById.has(event.feed_id)) map.set(event.date, [...(map.get(event.date) ?? []), event]);
+    }
+    map.forEach((list) => list.sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")));
+    return map;
+  }, [feedEvents, feedsById]);
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, Item[]>();
@@ -366,6 +412,34 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
     if (mode === "workweek") return weekDates(anchor, 5);
     return weekendsFrom(anchor, WEEKENDS_SHOWN).flatMap((saturday) => [saturday, addDays(saturday, 1)]);
   }, [mode, anchor]);
+
+  // Outside calendars' events for what's on screen plus the Coming up window.
+  const feedFrom = visibleDates[0] < now ? visibleDates[0] : now;
+  const lastVisible = visibleDates[visibleDates.length - 1];
+  const upcomingEnd = addDays(now, UPCOMING_DAYS);
+  const feedTo = lastVisible > upcomingEnd ? lastVisible : upcomingEnd;
+  const feedKey = feeds.map((f) => f.id).join(",");
+
+  useEffect(() => {
+    if (!feedKey) {
+      setFeedEvents([]);
+      setFailedFeeds(new Map());
+      return;
+    }
+    let current = true;
+    api.calendar
+      .feedEvents(feedFrom, feedTo)
+      .then(({ events: loaded, failed }) => {
+        if (!current) return;
+        setFeedEvents(loaded);
+        setFailedFeeds(new Map(failed.map((f) => [f.feed_id, f.message])));
+      })
+      .catch((err) => current && showToast(getErrorMessage(err), "error"));
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedKey, feedFrom, feedTo]);
 
   const title =
     mode === "month"
@@ -393,6 +467,8 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
       now={now}
       mode={mode}
       events={eventsByDate.get(date) ?? []}
+      feedEvents={feedEventsByDate.get(date) ?? []}
+      feeds={feedsById}
       tasks={tasksByDate.get(date) ?? []}
       onAdd={() => openEventForm({ date })}
       onOpenEvent={(event) => openEventForm({ event, date })}
@@ -421,14 +497,17 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
       title: event.title,
       event,
     }));
+    const outside = feedEvents
+      .filter((event) => feedsById.has(event.feed_id))
+      .map((event) => ({ kind: "feed" as const, date: event.date, title: event.title, feedEvent: event }));
     const booked = tasks
       .filter((task) => task.scheduled_on && !task.done)
       .map((task) => ({ kind: "task" as const, date: task.scheduled_on as string, title: task.title, task }));
-    return [...own, ...booked, ...holidays]
+    return [...own, ...outside, ...booked, ...holidays]
       .filter((entry) => entry.date >= now && entry.date <= end)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, UPCOMING_LIMIT);
-  }, [events, tasks, now]);
+  }, [events, feedEvents, feedsById, tasks, now]);
 
   const handleSaved = (saved: CalendarEvent) => {
     setEvents((prev) =>
@@ -478,11 +557,33 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
               </button>
             ))}
           </div>
+          <button type="button" className="record-secondary" onClick={() => setShowFeeds((v) => !v)}>
+            {feeds.length ? `Calendars (${feeds.length})` : "Connect Google Calendar"}
+          </button>
           <button className="btn" type="button" onClick={() => openEventForm({ date: now })}>
             Add event
           </button>
         </div>
       </div>
+
+      {failedFeeds.size > 0 && !showFeeds && (
+        <p className="fc-feed-warning">
+          Couldn&apos;t load {[...failedFeeds.keys()].map((id) => feedsById.get(id)?.name).filter(Boolean).join(", ")}.{" "}
+          <button type="button" className="btn-link" onClick={() => setShowFeeds(true)}>
+            see why
+          </button>
+        </p>
+      )}
+
+      {showFeeds && (
+        <CalendarFeeds
+          feeds={feeds}
+          failed={failedFeeds}
+          onChanged={setFeeds}
+          onClose={() => setShowFeeds(false)}
+          showToast={showToast}
+        />
+      )}
 
       {open && (
         <EventForm
@@ -561,6 +662,14 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
                 <span className="fc-upcoming-when">{formatCountdown(entry.date, now)}</span>
                 {entry.kind === "holiday" ? (
                   <span className="muted">{entry.title}</span>
+                ) : entry.kind === "feed" ? (
+                  <span>
+                    <span
+                      className="fc-feed-dot"
+                      style={{ display: "inline-block", marginRight: 6, background: feedsById.get(entry.feedEvent.feed_id)?.color }}
+                    />
+                    {entry.title}
+                  </span>
                 ) : (
                   <button
                     type="button"
@@ -582,6 +691,9 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
                   {formatDate(entry.date)}
                   {entry.kind === "event" && entry.event.start_time
                     ? ` · ${formatTime(normalizeTime(entry.event.start_time))}`
+                    : ""}
+                  {entry.kind === "feed" && entry.feedEvent.start_time
+                    ? ` · ${formatTime(entry.feedEvent.start_time)}`
                     : ""}
                   {entry.kind === "task" && entry.task.scheduled_time
                     ? ` · ${formatTime(normalizeTime(entry.task.scheduled_time))}`

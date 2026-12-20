@@ -231,7 +231,10 @@ export default function WelcomePage() {
 
       <footer className="lp-footer">
         <span>© {new Date().getFullYear()} Friday</span>
-        <Link href="/login">Log in</Link>
+        <span className="lp-footer-links">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/login">Log in</Link>
+        </span>
       </footer>
     </div>
   );

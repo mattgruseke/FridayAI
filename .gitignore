@@ -37,3 +37,6 @@ tsconfig.tsbuildinfo
 # Keep the example env file
 !.env.example
 .vercel
+
+# Private brainstorm notes (repo is public)
+IDEAS.md

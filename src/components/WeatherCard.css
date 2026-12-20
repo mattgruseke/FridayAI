@@ -1,0 +1,96 @@
+/* ── Weather card (see src/components/WeatherCard.tsx) ───────────────── */
+.weather-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.weather-muted {
+  justify-content: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.weather-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.weather-icon {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.weather-temp {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.weather-sub,
+.weather-place {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.weather-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.weather-link:hover {
+  text-decoration: underline;
+}
+
+.weather-days {
+  display: flex;
+  gap: 14px;
+}
+
+.weather-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  font-size: 12px;
+}
+
+.weather-day-name {
+  color: var(--muted);
+}
+
+.weather-day-temps {
+  font-weight: 600;
+}
+
+.weather-low {
+  font-weight: 400;
+  color: var(--muted-dim);
+}
+
+.weather-rain {
+  font-size: 11px;
+  color: #3b7bbf;
+}
+
+@media (max-width: 560px) {
+  .weather-days {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
