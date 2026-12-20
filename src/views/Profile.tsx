@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
+import MembershipCard from '../components/MembershipCard';
 import type { Intake } from '../api/client';
 import { formatAnswer, HOME_MANAGER_AGENT, isAnswered, TIER_A, TIER_B } from '@/config/homeManagerIntake';
 import type { Question } from '@/config/homeManagerIntake';
@@ -42,6 +43,7 @@ const Profile = () => {
 
     return (
         <div className="profile-page">
+            <MembershipCard />
             <div className="profile-card">
                 <div className="profile-avatar">
                     {initials}

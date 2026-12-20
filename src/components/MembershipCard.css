@@ -1,0 +1,128 @@
+/* ── Membership card (see src/components/MembershipCard.tsx) ──────────────
+   Navy and brass in both themes: it's a card, not a page surface. */
+.member-wrap {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.member-card {
+  position: relative;
+  aspect-ratio: 1.586; /* a real card's shape */
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+  border-radius: 16px;
+  overflow: hidden;
+  color: #e9dcbc;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(196, 160, 99, 0.28), transparent 55%),
+    linear-gradient(135deg, #16234a 0%, #0f1830 60%, #0a1124 100%);
+  box-shadow: 0 14px 34px rgba(15, 24, 48, 0.28), inset 0 0 0 1px rgba(196, 160, 99, 0.35);
+}
+
+.member-card--loading {
+  opacity: 0.25;
+}
+
+.member-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.member-brand {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  color: #c4a063;
+}
+
+.member-founding {
+  padding: 3px 9px;
+  border: 1px solid rgba(196, 160, 99, 0.7);
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c4a063;
+}
+
+.member-number {
+  margin-top: auto;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 24px;
+  letter-spacing: 0.14em;
+  color: #f3e9cf;
+}
+
+.member-number-label {
+  font-family: var(--font);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #c4a063;
+  vertical-align: 4px;
+}
+
+.member-household {
+  margin-top: 4px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: #c4a063;
+}
+
+.member-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.member-person {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.member-since {
+  letter-spacing: 0.1em;
+}
+
+.member-since {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.member-since-label {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.member-rename {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.member-rename .input {
+  flex: 1;
+}
+
+.member-rename-link {
+  display: block;
+  margin: 10px auto 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.member-rename-link:hover {
+  text-decoration: underline;
+}

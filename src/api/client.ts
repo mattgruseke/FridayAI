@@ -688,6 +688,28 @@ export const profileAPI = {
     }),
 };
 
+// Household API — the membership card on Profile (supabase/membership.sql)
+export type HouseholdMember = {
+  user_id: string;
+  full_name: string | null;
+  role: "owner" | "partner";
+  member_since: string;
+};
+
+export type Household = {
+  id: string;
+  number: number; // permanent, in sign-up order
+  name: string | null; // null shows the default ("The Smith Household")
+  created_at: string;
+  members: HouseholdMember[];
+};
+
+export const householdAPI = {
+  get: () => fetchAPI<Household>("/household"),
+  rename: (name: string) =>
+    fetchAPI<{ name: string | null }>("/household", { method: "PUT", body: JSON.stringify({ name }) }),
+};
+
 // Notifications API
 export const notificationsAPI = {
   getAll: () => fetchAPI("/notifications"),
@@ -729,6 +751,7 @@ export const api = {
   profile: profileAPI,
   notifications: notificationsAPI,
   weather: weatherAPI,
+  household: householdAPI,
 };
 
 export default api;

@@ -3,6 +3,7 @@
 -- Then run supabase/households.sql, which makes the data household-owned (partners
 -- share everything) and replaces the "own rows" policies and signup trigger below.
 -- Then run supabase/private-items.sql, which adds the lock (is_private) on top.
+-- Then run supabase/membership.sql, which numbers households in sign-up order.
 
 -- ─── Profiles ───────────────────────────────────────────────────────────────
 -- One row per auth user. Add your own columns, then expose them in
