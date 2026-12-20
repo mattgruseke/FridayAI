@@ -106,7 +106,10 @@ export const AuthProvider = ({
     fullName: (userProfile?.full_name as string) ?? "",
     refreshProfile,
     signOut: signOutAction,
-    updatePassword: updatePasswordAction,
+    updatePassword: async (newPassword: string) => {
+      const { error } = await updatePasswordAction(newPassword);
+      if (error) throw new Error(error);
+    },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

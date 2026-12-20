@@ -41,7 +41,8 @@ const Login = () => {
     setLoading(true);
 
     try {
-      await signIn(email, password);
+      const { error: signInError } = await signIn(email, password);
+      if (signInError) throw new Error(signInError);
       // Use window.location for a full page reload to ensure cookies are picked up
       window.location.href = redirectTo;
     } catch (err) {
@@ -73,7 +74,8 @@ const Login = () => {
     }
 
     try {
-      await resetPassword(email);
+      const { error: resetError } = await resetPassword(email);
+      if (resetError) throw new Error(resetError);
       setMessage("Password reset link sent! Check your email.");
       setShowForgotPassword(false);
     } catch (err) {

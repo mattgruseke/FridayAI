@@ -72,7 +72,8 @@ const Signup = () => {
     setLoading(true);
 
     try {
-      await signUp(email, password, inviteCode);
+      const { error: signUpError } = await signUp(email, password, inviteCode);
+      if (signUpError) throw new Error(signUpError);
       setSuccess(true);
     } catch (err) {
       const message = getErrorMessage(err);
