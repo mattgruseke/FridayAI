@@ -35,6 +35,7 @@ import "../components/TaskList.css";
 import "../views/FamilyCalendar.css";
 import "../views/HomeRecords.css";
 import "./Tasks.css";
+import { LockBadge, LockButton } from "../components/Lock";
 
 const VIEWS = [
   { id: "list", label: "List" },
@@ -81,6 +82,7 @@ const TaskCard = ({
         />
         <button type="button" className="task-card-title" onClick={() => onOpen(item)}>
           {item.title}
+          <LockBadge row={item} />
         </button>
       </div>
       {item.scheduled_on && (
@@ -169,6 +171,7 @@ const Tasks = () => {
   const [view, setView] = useState<View>("list");
   const [title, setTitle] = useState("");
   const [newFlag, setNewFlag] = useState<string>(NO_FLAG);
+  const [lockNew, setLockNew] = useState(false);
   const [adding, setAdding] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
   const [askDate, setAskDate] = useState<Item | null>(null);
@@ -297,9 +300,13 @@ const Tasks = () => {
     if (!title.trim()) return;
     setAdding(true);
     try {
-      const created = await api.items.create(title, { flag: newFlag === NO_FLAG ? null : (newFlag as ItemFlag) });
+      const created = await api.items.create(title, {
+        flag: newFlag === NO_FLAG ? null : (newFlag as ItemFlag),
+        is_private: lockNew,
+      });
       setItems((prev) => [...prev, created]);
       setTitle("");
+      setLockNew(false);
       setNewFlag(NO_FLAG);
       showToast(created.flag ? `Added as ${flagLabel(created.flag)}` : "Added. Flag it when you know how much it matters.");
     } catch (err) {
@@ -391,6 +398,7 @@ const Tasks = () => {
                 </option>
               ))}
             </select>
+            <LockButton locked={lockNew} onToggle={() => setLockNew((l) => !l)} />
             <button className="btn" type="submit" disabled={adding || !title.trim()}>
               {adding ? "Adding..." : "Add"}
             </button>

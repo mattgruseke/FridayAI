@@ -20,6 +20,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import api from "../api/client";
+import { LockBadge, LockButton, useCanLock } from "./Lock";
 import type { Item, ItemFlag, ItemStatus, ServiceProvider } from "../api/client";
 import { formatScheduled, normalizeTime, statusForSchedule } from "../config/familyCalendar";
 import { fromDateString, telHref, today } from "../config/homeRecords";
@@ -64,7 +65,7 @@ const formatCompleted = (completedAt: string | null) =>
       })}`
     : "Finished (date not recorded)";
 
-type ItemEdit = Pick<Item, "title" | "notes">;
+type ItemEdit = Pick<Item, "title" | "notes" | "is_private">;
 
 const daysUntil = (date: string) =>
   Math.round((fromDateString(date).getTime() - fromDateString(today()).getTime()) / 86_400_000);
@@ -284,6 +285,7 @@ const TaskDetails = ({
   const [notes, setNotes] = useState(item.notes ?? "");
   const [date, setDate] = useState(item.scheduled_on ?? "");
   const [time, setTime] = useState(savedTime);
+  const canLock = useCanLock();
 
   const saveTitle = () => {
     const trimmed = title.trim();
@@ -368,6 +370,9 @@ const TaskDetails = ({
           onBlur={saveNotes}
         />
       </label>
+      {canLock(item) && (
+        <LockButton withLabel locked={!!item.is_private} onToggle={() => onEdit(item, { is_private: !item.is_private })} />
+      )}
       <LinkPanel type="task" id={item.id} />
       <button type="button" className="btn-link" onClick={onClose}>
         close
@@ -410,6 +415,7 @@ const RowBody = ({
         >
           <span className={`item-title${item.done ? " item-title--done" : isPressing(item) ? " item-title--pressing" : ""}`}>
             <span>{item.title}</span>
+            <LockBadge row={item} />
             {item.notes && (
               <svg
                 className="task-note-flag"

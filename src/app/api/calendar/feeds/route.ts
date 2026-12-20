@@ -4,7 +4,7 @@ import { jsonResponse, recordRoutes } from "@/lib/recordStore";
 
 // Subscribed outside calendars. The links are secrets, so they go in but never come
 // back out: GET and POST answer with just the link's host.
-const routes = recordRoutes(feedStore, parseFeed);
+const routes = recordRoutes(feedStore, parseFeed, undefined, { lockable: true });
 
 export async function GET() {
   const { user, errorResponse } = await requireUser();

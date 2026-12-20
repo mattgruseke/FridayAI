@@ -31,6 +31,7 @@ import { getErrorMessage } from "../lib/errors";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
 import CalendarFeeds from "./CalendarFeeds";
+import { LockBadge, LockButton, useCanLock } from "../components/Lock";
 
 const UPCOMING_DAYS = 90;
 const UPCOMING_LIMIT = 8;
@@ -69,6 +70,8 @@ const EventForm = ({
   const [startTime, setStartTime] = useState(event?.start_time ? normalizeTime(event.start_time) : "");
   const [location, setLocation] = useState(event?.location ?? "");
   const [notes, setNotes] = useState(event?.notes ?? "");
+  const [isPrivate, setIsPrivate] = useState(event?.is_private ?? false);
+  const canLock = useCanLock();
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -79,6 +82,7 @@ const EventForm = ({
       start_time: startTime || null,
       location: location || null,
       notes: notes || null,
+      is_private: isPrivate,
     };
     setSaving(true);
     try {
@@ -137,6 +141,11 @@ const EventForm = ({
           onChange={(e) => setNotes(e.target.value)}
         />
       </Field>
+      {(!event || canLock(event)) && (
+        <Field label="Who can see it">
+          <LockButton withLabel locked={isPrivate} onToggle={() => setIsPrivate((p) => !p)} />
+        </Field>
+      )}
       <div className="record-actions">
         <button className="btn" type="submit" disabled={saving}>
           {saving ? "Saving..." : "Save"}
@@ -304,6 +313,7 @@ const DayCell = ({
       >
         {event.start_time && <span className="fc-chip-time">{formatTime(normalizeTime(event.start_time))} </span>}
         {event.title}
+        <LockBadge row={event} />
       </button>
     ))}
     {feedEvents.map((event) => {

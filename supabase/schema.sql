@@ -2,6 +2,7 @@
 -- It is safe to read top to bottom: tables, row-level security, then the signup trigger.
 -- Then run supabase/households.sql, which makes the data household-owned (partners
 -- share everything) and replaces the "own rows" policies and signup trigger below.
+-- Then run supabase/private-items.sql, which adds the lock (is_private) on top.
 
 -- ─── Profiles ───────────────────────────────────────────────────────────────
 -- One row per auth user. Add your own columns, then expose them in

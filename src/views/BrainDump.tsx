@@ -5,17 +5,19 @@ import type { FormEvent } from "react";
 import api, { SORT_TARGETS } from "../api/client";
 import type { DumpItem, DumpItemInput, Entry, Item, SortTarget, WatchItem } from "../api/client";
 import LinkPanel from "../components/LinkPanel";
+import { LockBadge, LockButton, useCanLock } from "../components/Lock";
 import { COUNTS_EVENT, findTarget, LIST_INFO } from "../config/lists";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
 
-const inputOf = ({ text, state, sorted_as, sorted_id, sorted_at }: DumpItem): DumpItemInput => ({
+const inputOf = ({ text, state, sorted_as, sorted_id, sorted_at, is_private }: DumpItem): DumpItemInput => ({
   text,
   state,
   sorted_as,
   sorted_id,
   sorted_at,
+  is_private: is_private ?? false,
 });
 
 const formatWhen = (iso: string) =>
@@ -68,6 +70,9 @@ const BrainDump = () => {
   const [watching, setWatching] = useState<WatchItem[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [text, setText] = useState("");
+  // Lock the next item before adding it, so it's never shared, not even for a moment.
+  const [lockNew, setLockNew] = useState(false);
+  const canLock = useCanLock();
   const [adding, setAdding] = useState(false);
   const [sorting, setSorting] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -135,9 +140,11 @@ const BrainDump = () => {
         sorted_as: null,
         sorted_id: null,
         sorted_at: null,
+        is_private: lockNew,
       });
       setItems((prev) => [created, ...prev]);
       setText("");
+      setLockNew(false);
       countsChanged();
     } catch (err) {
       showToast(getErrorMessage(err), "error");
@@ -237,6 +244,7 @@ const BrainDump = () => {
               placeholder="What's on your mind?"
               aria-label="Add to the Brain Dump"
             />
+            <LockButton locked={lockNew} onToggle={() => setLockNew((l) => !l)} />
             <button className="btn" type="submit" disabled={adding || !text.trim()}>
               {adding ? "Adding..." : "Add"}
             </button>
@@ -285,6 +293,7 @@ const BrainDump = () => {
                       >
                         <span className="item-title">
                           <span className="dump-text">{item.text}</span>
+                          <LockBadge row={item} />
                         </span>
                         <span className="item-meta">{formatWhen(item.created_at)}</span>
                       </button>
@@ -305,6 +314,9 @@ const BrainDump = () => {
                         </option>
                       ))}
                     </select>
+                    {canLock(item) && (
+                      <LockButton locked={!!item.is_private} onToggle={() => update(item, { is_private: !item.is_private })} />
+                    )}
                     <button type="button" className="btn-link" onClick={() => update(item, { state: "archived" })}>
                       archive
                     </button>

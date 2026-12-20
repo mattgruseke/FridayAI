@@ -106,7 +106,7 @@ const parseOverride = async (
   return { ok: true, data: { on_date: body.on_date, blocks, note: text(body.note, 500) } };
 };
 
-export const eventRoutes = recordRoutes(events, parseEvent);
+export const eventRoutes = recordRoutes(events, parseEvent, undefined, { lockable: true });
 export const personRoutes = recordRoutes(people, parsePerson);
 export const scheduleRoutes = recordRoutes(schedules, parseSchedule);
 export const overrideRoutes = recordRoutes(overrides, parseOverride);

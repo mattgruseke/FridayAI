@@ -94,6 +94,10 @@ const parseLink = async (body: Record<string, unknown>, userId: string): Promise
   return { ok: true, data: { a_type: body.a_type, a_id, b_type: body.b_type, b_id } };
 };
 
-export const dumpRoutes = recordRoutes(dumpStore, parseDump, (userId, id) => removeLinksFor(userId, "dump", id));
-export const entryRoutes = recordRoutes(entryStore, parseEntry, (userId, id) => removeLinksFor(userId, "entry", id));
+export const dumpRoutes = recordRoutes(dumpStore, parseDump, (userId, id) => removeLinksFor(userId, "dump", id), {
+  lockable: true,
+});
+export const entryRoutes = recordRoutes(entryStore, parseEntry, (userId, id) => removeLinksFor(userId, "entry", id), {
+  lockable: true,
+});
 export const linkRoutes = recordRoutes(linkStore, parseLink);

@@ -8,7 +8,12 @@ import { createClient } from "@/lib/supabase/server";
 
 export const createTask = async (
   userId: string,
-  { title, flag = null, notes }: { title: string; flag?: ItemFlag | null; notes: string | null }
+  {
+    title,
+    flag = null,
+    notes,
+    isPrivate = false,
+  }: { title: string; flag?: ItemFlag | null; notes: string | null; isPrivate?: boolean }
 ): Promise<Item> => {
   // Tasks no longer have an area; "none" fills the old column.
   const category = "none" as const;
@@ -23,6 +28,7 @@ export const createTask = async (
       box: null,
       flag,
       notes,
+      is_private: isPrivate,
       scheduled_on: null,
       scheduled_time: null,
       provider_id: null,
@@ -39,7 +45,7 @@ export const createTask = async (
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("items")
-    .insert({ user_id: userId, title, category, flag, notes })
+    .insert({ user_id: userId, title, category, flag, notes, is_private: isPrivate })
     .select("*")
     .single();
   if (error) throw error;

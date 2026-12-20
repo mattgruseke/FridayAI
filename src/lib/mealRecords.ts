@@ -121,5 +121,5 @@ const parseWeek = async (body: Record<string, unknown>): Promise<ParseResult<Gro
   return { ok: true, data: { week_of: body.week_of, have, need, extras, ordered_at, ordered_keys } };
 };
 
-export const mealRoutes = recordRoutes(meals, parseMeal);
+export const mealRoutes = recordRoutes(meals, parseMeal, undefined, { lockable: true });
 export const groceryWeekRoutes = recordRoutes(groceryWeeks, parseWeek);

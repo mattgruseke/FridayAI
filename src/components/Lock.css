@@ -1,0 +1,51 @@
+/* ── Lock (see src/components/Lock.tsx) ─────────────────────────────── */
+.lock-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.lock-button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.lock-button--on {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.lock-button--labeled {
+  align-self: flex-start;
+}
+
+.lock-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lock-badge {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--accent-text);
+  vertical-align: -1px;
+}
+
+/* On colored chips (calendar events), take the chip's text color. */
+.fc-chip .lock-badge {
+  margin-left: 4px;
+  color: inherit;
+}

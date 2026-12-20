@@ -64,6 +64,8 @@ export const parseRestaurant = (
   for (const key of ["style", "location", "distance", "note", "usual_order", "booking_label"] as const) {
     if (has(key)) out[key] = optionalText(body[key]);
   }
+  // Locked: only whoever added it sees it (supabase/private-items.sql).
+  if (typeof body.is_private === "boolean") out.is_private = body.is_private;
 
   return { ok: true, data: out };
 };

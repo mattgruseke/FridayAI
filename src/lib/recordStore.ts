@@ -184,8 +184,14 @@ const errorMessage = (err: unknown) =>
 export const recordRoutes = <Row extends StoredRow, Input extends object>(
   store: ReturnType<typeof recordStore<Row, Input>>,
   parse: (body: Record<string, unknown>, userId: string) => Promise<ParseResult<Input>>,
-  beforeDelete?: (userId: string, id: string) => Promise<void>
+  beforeDelete?: (userId: string, id: string) => Promise<void>,
+  // Rows people can lock (supabase/private-items.sql): a boolean is_private in the
+  // body is saved; leaving it out keeps the row as it was.
+  { lockable = false }: { lockable?: boolean } = {}
 ) => {
+  const withLock = (body: Record<string, unknown>, data: Input): Input =>
+    lockable && typeof body.is_private === "boolean" ? { ...data, is_private: body.is_private } : data;
+
   const withUser =
     (handler: (userId: string, request: Request) => Promise<Response>) =>
     async (request: Request) => {
@@ -204,17 +210,19 @@ export const recordRoutes = <Row extends StoredRow, Input extends object>(
     GET: withUser(async (userId) => jsonResponse(await store.list(userId))),
 
     POST: withUser(async (userId, request) => {
-      const parsed = await parse(await request.json(), userId);
+      const body = await request.json();
+      const parsed = await parse(body, userId);
       if (!parsed.ok) return jsonResponse({ message: parsed.error }, 400);
-      return jsonResponse(await store.create(userId, parsed.data), 201);
+      return jsonResponse(await store.create(userId, withLock(body, parsed.data)), 201);
     }),
 
     PUT: withUser(async (userId, request) => {
       const id = idOf(request);
       if (!id) return jsonResponse({ message: "Missing id" }, 400);
-      const parsed = await parse(await request.json(), userId);
+      const body = await request.json();
+      const parsed = await parse(body, userId);
       if (!parsed.ok) return jsonResponse({ message: parsed.error }, 400);
-      const row = await store.update(userId, id, parsed.data);
+      const row = await store.update(userId, id, withLock(body, parsed.data));
       return row ? jsonResponse(row) : jsonResponse({ message: "Not found" }, 404);
     }),
 

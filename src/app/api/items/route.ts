@@ -49,13 +49,13 @@ export async function GET() {
 }
 
 // POST /api/items
-// Body: { title: string, flag?: ItemFlag | null, notes?: string | null }
+// Body: { title: string, flag?: ItemFlag | null, notes?: string | null, is_private?: boolean }
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { user, errorResponse } = await requireUser();
   if (errorResponse) return errorResponse;
 
-  const { title, flag = null, notes = null } = await request.json();
+  const { title, flag = null, notes = null, is_private = false } = await request.json();
   if (typeof title !== "string" || !title.trim()) {
     return jsonResponse({ message: "Title is required" }, 400);
   }
@@ -68,7 +68,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    return jsonResponse(await createTask(user!.id, { title: title.trim(), flag, notes: notes?.trim() || null }), 201);
+    return jsonResponse(
+      await createTask(user!.id, { title: title.trim(), flag, notes: notes?.trim() || null, isPrivate: is_private === true }),
+      201
+    );
   } catch (err) {
     return jsonResponse({ message: (err as { message?: string })?.message || "Couldn't add the task" }, 500);
   }
@@ -77,7 +80,8 @@ export async function POST(request: Request) {
 // PUT /api/items?id=xxx
 // Body: { title?: string, done?: boolean, status?: ItemStatus, notes?: string | null,
 //         scheduled_on?: string | null, scheduled_time?: string | null,
-//         due_on?: string | null, provider_id?: string | null, flag?: ItemFlag | null }
+//         due_on?: string | null, provider_id?: string | null, flag?: ItemFlag | null,
+//         is_private?: boolean }
 // scheduled_time is read along with scheduled_on, since a time needs a date.
 export async function PUT(request: Request) {
   const supabase = await createClient();
@@ -91,6 +95,10 @@ export async function PUT(request: Request) {
   const update: Record<string, unknown> = {};
   if (typeof payload.title === "string" && payload.title.trim()) {
     update.title = payload.title.trim();
+  }
+  // Locked: only whoever added it sees it (supabase/private-items.sql).
+  if (typeof payload.is_private === "boolean") {
+    update.is_private = payload.is_private;
   }
   if (typeof payload.done === "boolean") {
     update.done = payload.done;

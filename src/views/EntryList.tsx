@@ -5,12 +5,19 @@ import type { FormEvent } from "react";
 import api, { ENTRY_KINDS } from "../api/client";
 import type { Entry, EntryInput, EntryKind } from "../api/client";
 import LinkPanel from "../components/LinkPanel";
+import { LockBadge, LockButton, useCanLock } from "../components/Lock";
 import { LIST_INFO } from "../config/lists";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
 
-const inputOf = ({ kind, title, details, archived }: Entry): EntryInput => ({ kind, title, details, archived });
+const inputOf = ({ kind, title, details, archived, is_private }: Entry): EntryInput => ({
+  kind,
+  title,
+  details,
+  archived,
+  is_private: is_private ?? false,
+});
 
 const newestFirst = (a: Entry, b: Entry) => b.created_at.localeCompare(a.created_at);
 
@@ -27,6 +34,7 @@ const EntryDetails = ({
 }) => {
   const [title, setTitle] = useState(entry.title);
   const [details, setDetails] = useState(entry.details ?? "");
+  const canLock = useCanLock();
   return (
     <div className="task-details entry-details">
       <label className="task-field">
@@ -63,6 +71,9 @@ const EntryDetails = ({
         />
       </label>
       <LinkPanel type="entry" id={entry.id} />
+      {canLock(entry) && (
+        <LockButton withLabel locked={!!entry.is_private} onToggle={() => onSave(entry, { is_private: !entry.is_private })} />
+      )}
       <div className="entry-actions">
         <button type="button" className="btn-link" onClick={onClose}>
           close
@@ -82,6 +93,7 @@ const EntryList = ({ kind }: { kind: EntryKind }) => {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [title, setTitle] = useState("");
+  const [lockNew, setLockNew] = useState(false);
   const [adding, setAdding] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -140,9 +152,16 @@ const EntryList = ({ kind }: { kind: EntryKind }) => {
     if (!title.trim()) return;
     setAdding(true);
     try {
-      const created = await api.lists.entries.create({ kind, title: title.trim(), details: null, archived: false });
+      const created = await api.lists.entries.create({
+        kind,
+        title: title.trim(),
+        details: null,
+        archived: false,
+        is_private: lockNew,
+      });
       setEntries((prev) => [created, ...prev]);
       setTitle("");
+      setLockNew(false);
     } catch (err) {
       showToast(getErrorMessage(err), "error");
     } finally {
@@ -173,6 +192,7 @@ const EntryList = ({ kind }: { kind: EntryKind }) => {
         >
           <span className={`item-title${entry.archived ? " muted" : ""}`}>
             <span>{entry.title}</span>
+            <LockBadge row={entry} />
           </span>
           <span className="item-meta">
             {new Date(entry.created_at).toLocaleDateString()}
@@ -232,6 +252,7 @@ const EntryList = ({ kind }: { kind: EntryKind }) => {
               placeholder={`Add ${info.label.toLowerCase() === "idea" ? "an" : "a"} ${info.label.toLowerCase()}...`}
               aria-label={`New ${info.label.toLowerCase()}`}
             />
+            <LockButton locked={lockNew} onToggle={() => setLockNew((l) => !l)} />
             <button className="btn" type="submit" disabled={adding || !title.trim()}>
               {adding ? "Adding..." : "Add"}
             </button>

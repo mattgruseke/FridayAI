@@ -42,7 +42,7 @@ const parseWatchItem = async (body: Record<string, unknown>): Promise<ParseResul
   };
 };
 
-export const watchRoutes = recordRoutes(watchStore, parseWatchItem);
+export const watchRoutes = recordRoutes(watchStore, parseWatchItem, undefined, { lockable: true });
 
 // ─── Moving entertainment out of Tasks ─────────────────────────────────────
 // Entertainment used to be saved as tasks in an "entertainment" area. The first time
@@ -121,7 +121,7 @@ const sameTitle = (a: string, b: string) => {
 
 // Adds a Brain Dump item to the list, filling in the poster, type and platform when a
 // search finds that exact title. A near miss isn't used: a wrong poster is worse than none.
-export const createFromDump = async (userId: string, raw: string, details: string | null) => {
+export const createFromDump = async (userId: string, raw: string, details: string | null, isPrivate = false) => {
   const { title, kind, platform } = titleFromDump(raw);
   let match = null;
   try {
@@ -138,5 +138,6 @@ export const createFromDump = async (userId: string, raw: string, details: strin
     notes: details,
     done: false,
     done_at: null,
+    is_private: isPrivate,
   });
 };

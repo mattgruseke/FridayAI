@@ -219,9 +219,9 @@ export const providerExists = async (userId: string, id: unknown) =>
   typeof id === "string" && (await serviceProviders.list(userId)).some((p) => p.id === id);
 
 // Deleting a provider takes them off their tasks; the tasks themselves stay.
-export const providerRoutes = recordRoutes(serviceProviders, parseProvider, unassignProvider);
+export const providerRoutes = recordRoutes(serviceProviders, parseProvider, unassignProvider, { lockable: true });
 
-export const improvementRoutes = recordRoutes(homeImprovements, parseImprovement);
+export const improvementRoutes = recordRoutes(homeImprovements, parseImprovement, undefined, { lockable: true });
 
 export const serviceRoutes = recordRoutes(maintenanceServices, parseService);
 
@@ -235,5 +235,6 @@ export const maintenanceItemRoutes = recordRoutes(
     for (const service of services.filter((s) => s.item_id === id)) {
       await maintenanceServices.remove(userId, service.id);
     }
-  }
+  },
+  { lockable: true }
 );

@@ -26,14 +26,16 @@ export async function POST(request: Request) {
 
   try {
     const { title, details } = splitDumpText(item.text);
+    // A locked Brain Dump item stays locked in whatever list it lands in.
+    const locked = item.is_private === true;
     const target =
       as === "task"
-        ? { type: "task" as const, row: await createTask(userId, { title, notes: details }) }
+        ? { type: "task" as const, row: await createTask(userId, { title, notes: details, isPrivate: locked }) }
         : as === "watch"
-          ? { type: "watch" as const, row: await createFromDump(userId, title, details) }
+          ? { type: "watch" as const, row: await createFromDump(userId, title, details, locked) }
           : {
               type: "entry" as const,
-              row: await entryStore.create(userId, { kind: as, title, details, archived: false }),
+              row: await entryStore.create(userId, { kind: as, title, details, archived: false, is_private: locked }),
             };
 
     try {

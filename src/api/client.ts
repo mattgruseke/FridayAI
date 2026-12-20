@@ -96,6 +96,10 @@ const toQueryString = (params: QueryParams) =>
     Object.entries(params).map(([key, value]) => [key, String(value)])
   ).toString();
 
+// Who added a row, and whether they locked it so only they can see it
+// (supabase/private-items.sql). Rows from before the lock have no is_private.
+export type Ownership = { user_id?: string; is_private?: boolean };
+
 // Tasks. They used to have an area (category); that's gone from the app, and the column
 // stays only because older rows have one. New tasks are saved as "none". Entertainment
 // lives on its own list (WatchItem), and meals become tasks only when you ask.
@@ -134,7 +138,7 @@ export type Item = {
   created_at: string;
   completed_at: string | null;
   sort_order: number; // lower is higher priority
-};
+} & Ownership;
 
 // Entertainment: things to watch, read or listen to. Its own list, never a task.
 export type WatchItem = {
@@ -148,7 +152,7 @@ export type WatchItem = {
   done: boolean;
   done_at: string | null;
   created_at: string;
-};
+} & Ownership;
 
 export type WatchItemInput = Omit<WatchItem, "id" | "created_at">;
 
@@ -173,13 +177,20 @@ export const mediaAPI = {
 export const itemsAPI = {
   getAll: () => fetchAPI<Item[]>("/items"),
 
-  create: (title: string, { flag = null, notes = null }: { flag?: ItemFlag | null; notes?: string | null } = {}) =>
+  create: (
+    title: string,
+    {
+      flag = null,
+      notes = null,
+      is_private = false,
+    }: { flag?: ItemFlag | null; notes?: string | null; is_private?: boolean } = {}
+  ) =>
     fetchAPI<Item>("/items", {
       method: "POST",
-      body: JSON.stringify({ title, flag, notes }),
+      body: JSON.stringify({ title, flag, notes, is_private }),
     }),
 
-  update: (id: string, data: Partial<Pick<Item, "title" | "done" | "status" | "box" | "notes" | "scheduled_on" | "scheduled_time" | "due_on" | "provider_id" | "flag">>) =>
+  update: (id: string, data: Partial<Pick<Item, "title" | "done" | "status" | "box" | "notes" | "scheduled_on" | "scheduled_time" | "due_on" | "provider_id" | "flag" | "is_private">>) =>
     fetchAPI<Item>(`/items?id=${encodeURIComponent(id)}`, {
       method: "PUT",
       body: JSON.stringify(data),
@@ -244,7 +255,7 @@ export type Restaurant = {
   // Computed from visits by the API
   avg_rating: number | null;
   visit_count: number;
-};
+} & Ownership;
 
 export type RestaurantInput = Omit<Restaurant, "id" | "created_at" | "avg_rating" | "visit_count">;
 
@@ -311,7 +322,7 @@ export type HomeImprovement = {
   notes: string | null;
   receipts: Receipt[];
   created_at: string;
-};
+} & Ownership;
 
 export type HomeImprovementInput = Omit<HomeImprovement, "id" | "created_at">;
 
@@ -321,7 +332,7 @@ export type MaintenanceItem = {
   interval_months: number | null; // null means as needed
   notes: string | null;
   created_at: string;
-};
+} & Ownership;
 
 export type MaintenanceItemInput = Omit<MaintenanceItem, "id" | "created_at">;
 
@@ -349,7 +360,7 @@ export type ServiceProvider = {
   website: string | null;
   notes: string | null;
   created_at: string;
-};
+} & Ownership;
 
 export type ServiceProviderInput = Omit<ServiceProvider, "id" | "created_at">;
 
@@ -397,7 +408,7 @@ export type CalendarEvent = {
   location: string | null;
   notes: string | null;
   created_at: string;
-};
+} & Ownership;
 
 export type CalendarEventInput = Omit<CalendarEvent, "id" | "created_at">;
 
@@ -446,7 +457,7 @@ export type CalendarFeed = {
   url: string;
   color: string;
   created_at: string;
-};
+} & Ownership;
 
 export type CalendarFeedInput = Omit<CalendarFeed, "id" | "created_at">;
 
@@ -582,7 +593,7 @@ export type Meal = {
   notes: string | null;
   recipe_url: string | null;
   created_at: string;
-};
+} & Ownership;
 
 export type MealInput = Omit<Meal, "id" | "created_at">;
 
@@ -625,7 +636,7 @@ export type DumpItem = {
   sorted_id: string | null; // the task or entry it became
   sorted_at: string | null;
   created_at: string;
-};
+} & Ownership;
 
 export type DumpItemInput = Omit<DumpItem, "id" | "created_at">;
 
@@ -636,7 +647,7 @@ export type Entry = {
   details: string | null;
   archived: boolean;
   created_at: string;
-};
+} & Ownership;
 
 export type EntryInput = Omit<Entry, "id" | "created_at">;
 
