@@ -43,10 +43,21 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Everything is protected except the auth pages. API routes do their own
-  // checks (requireUser) and return 401 JSON instead of a redirect.
+  // Signed-out visitors to the home page see the landing page. It's a rewrite, not a
+  // redirect, so the address bar stays on "/". Session cookies refreshed above are
+  // carried over to the new response.
+  if (!user && request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/welcome";
+    const response = NextResponse.rewrite(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  }
+
+  // Everything is protected except the landing and auth pages. API routes do their
+  // own checks (requireUser) and return 401 JSON instead of a redirect.
   const isPublicRoute = request.nextUrl.pathname.match(
-    /^\/(login|signup|reset-password|api)(\/|$)/
+    /^\/(welcome|login|signup|reset-password|api)(\/|$)/
   );
 
   if (!user && !isPublicRoute) {

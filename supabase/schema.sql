@@ -731,6 +731,44 @@ insert into public.watchlist (user_id, title, notes, done, done_at, created_at)
   from public.items where category = 'entertainment';
 delete from public.items where category = 'entertainment';
 
+-- ─── Waitlist ───────────────────────────────────────────────────────────────
+-- People asking for an invite from the landing page (/welcome). Visitors can't read
+-- or write the table directly: RLS is on with no policies and their grants are
+-- revoked. The page adds entries through join_waitlist() instead. Read the list in
+-- Table Editor → waitlist, and set invited_at when you send someone a code.
+create table if not exists public.waitlist (
+  id         uuid primary key default gen_random_uuid(),
+  name       text check (char_length(name) <= 100),
+  email      text not null unique
+             check (char_length(email) <= 254 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  -- Keep in sync with WAITLIST_USES (src/config/waitlist.ts).
+  uses       text[] not null default '{}'
+             check (uses <@ array['ideas', 'shared', 'priorities', 'home', 'meals']),
+  invited_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+alter table public.waitlist enable row level security;
+revoke all on public.waitlist from anon, authenticated;
+
+-- Joining twice with the same email keeps one entry: the first name given stays,
+-- and newly checked uses are added to the ones already saved.
+create or replace function public.join_waitlist(p_name text, p_email text, p_uses text[] default '{}')
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.waitlist (name, email, uses)
+  values (nullif(trim(p_name), ''), lower(trim(p_email)), coalesce(p_uses, '{}'))
+  on conflict (email) do update
+    set name = coalesce(waitlist.name, excluded.name),
+        uses = array(select distinct u from unnest(waitlist.uses || excluded.uses) as u);
+$$;
+
+revoke execute on function public.join_waitlist(text, text, text[]) from public;
+grant execute on function public.join_waitlist(text, text, text[]) to anon, authenticated;
+
 -- ─── Signup trigger ─────────────────────────────────────────────────────────
 -- On every new auth user: redeem the invite code passed in signup metadata,
 -- create the profile, and seed a welcome notification.
