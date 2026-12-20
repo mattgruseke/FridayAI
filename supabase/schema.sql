@@ -113,6 +113,11 @@ alter table public.items add column if not exists scheduled_on date;
 alter table public.items add column if not exists scheduled_time time;
 -- When it has to be done by. Separate from scheduled_on, which is when it's booked.
 alter table public.items add column if not exists due_on date;
+-- Which Eisenhower box it's in. Null means it hasn't been sorted yet. Keep in sync with
+-- ITEM_BOXES (src/api/client.ts). Added before flag, whose backfill below reads it.
+alter table public.items add column if not exists box text
+  check (box in ('urgent_important', 'important', 'urgent', 'backlog'));
+
 -- How much it matters (ITEM_FLAGS in src/api/client.ts). With due_on it decides the
 -- Eisenhower box, so box is only kept for old rows. Boxes picked before flags become
 -- flags here; safe to re-run, since it only fills flags that are still empty.
@@ -133,11 +138,6 @@ alter table public.items add column if not exists status text not null default '
 alter table public.items drop constraint if exists items_category_check;
 alter table public.items add constraint items_category_check
   check (category in ('home', 'entertainment', 'food', 'none'));
-
--- Which Eisenhower box it's in. Null means it hasn't been sorted yet. Keep in sync with
--- ITEM_BOXES (src/api/client.ts).
-alter table public.items add column if not exists box text
-  check (box in ('urgent_important', 'important', 'urgent', 'backlog'));
 
 create sequence if not exists public.items_sort_order_seq;
 grant usage, select on sequence public.items_sort_order_seq to authenticated;
