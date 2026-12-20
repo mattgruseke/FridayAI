@@ -3,10 +3,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { householdMemberIds } from "@/lib/household";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode } from "@/lib/local";
 import {
-  isOwnReceiptPath,
+  isHouseholdReceiptPath,
   jsonResponse,
   localReceiptsDir,
   MAX_RECEIPT_BYTES,
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
   if (errorResponse) return errorResponse;
 
   const storagePath = new URL(request.url).searchParams.get("path") ?? "";
-  if (!isOwnReceiptPath(storagePath, user!.id)) {
+  if (!isHouseholdReceiptPath(storagePath, await householdMemberIds(user!.id))) {
     return jsonResponse({ message: "Invalid path" }, 400);
   }
 
@@ -93,7 +94,7 @@ export async function DELETE(request: Request) {
   if (errorResponse) return errorResponse;
 
   const storagePath = new URL(request.url).searchParams.get("path") ?? "";
-  if (!isOwnReceiptPath(storagePath, user!.id)) {
+  if (!isHouseholdReceiptPath(storagePath, await householdMemberIds(user!.id))) {
     return jsonResponse({ message: "Invalid path" }, 400);
   }
 

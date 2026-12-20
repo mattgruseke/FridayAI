@@ -18,9 +18,9 @@ const isBox = (value: unknown): value is ItemBox => ITEM_BOXES.includes(value as
 
 const isFlag = (value: unknown): value is ItemFlag => ITEM_FLAGS.includes(value as ItemFlag);
 
-// Sample resource. Row-level security on `items` (supabase/schema.sql) limits
-// every query to the signed-in user's rows; the user_id filters below are
-// belt-and-braces.
+// Tasks. Row-level security on `items` (supabase/schema.sql) limits every query
+// to the signed-in person's household, so partners share one list. user_id on a
+// row is who added it.
 
 const jsonResponse = (data: unknown, status = 200) =>
   NextResponse.json(data, { status });
@@ -43,7 +43,7 @@ export async function GET() {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("items").select("*").eq("user_id", user!.id).order("sort_order");
+  const { data, error } = await supabase.from("items").select("*").order("sort_order");
   if (error) return jsonResponse({ message: error.message }, 500);
   return jsonResponse(data || []);
 }
@@ -155,7 +155,6 @@ export async function PUT(request: Request) {
     .from("items")
     .update(update)
     .eq("id", id)
-    .eq("user_id", user!.id)
     .select("*")
     .maybeSingle();
 
@@ -186,8 +185,7 @@ export async function DELETE(request: Request) {
   const { error } = await supabase
     .from("items")
     .delete()
-    .eq("id", id)
-    .eq("user_id", user!.id);
+    .eq("id", id);
 
   if (error) return jsonResponse({ message: error.message }, 500);
 

@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode } from "@/lib/local";
 
-// Agent intake answers, one row per user per agent (e.g. "home_manager").
+// Agent intake answers, one row per household per agent (e.g. "home_manager").
 // In local mode they're written to .local-data/intake/<agent>.json so they
 // survive restarts and can be read directly.
 
@@ -39,7 +39,6 @@ export async function GET(request: Request) {
   const { data, error } = await supabase
     .from("intake_responses")
     .select("agent, answers, updated_at")
-    .eq("user_id", user!.id)
     .eq("agent", agent)
     .maybeSingle();
 
@@ -77,7 +76,8 @@ export async function PUT(request: Request) {
 
   const { error } = await supabase
     .from("intake_responses")
-    .upsert({ user_id: user!.id, agent, answers: record, updated_at });
+    // One intake per household (the house is shared); user_id records who saved it last.
+    .upsert({ user_id: user!.id, agent, answers: record, updated_at }, { onConflict: "household_id,agent" });
 
   if (error) return jsonResponse({ message: error.message }, 500);
 

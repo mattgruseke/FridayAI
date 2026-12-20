@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { IMPROVEMENT_TYPES, MAINTENANCE_FREQUENCIES } from "@/config/homeRecords";
 import { PROVIDER_CATEGORIES } from "@/config/homeManagerIntake";
 import { unassignProvider } from "@/lib/taskStore";
+import { householdMemberIds } from "@/lib/household";
 import type {
   HomeImprovement,
   HomeImprovementInput,
@@ -39,10 +40,12 @@ export const RECEIPT_TYPES: Record<string, string> = {
 
 export const localReceiptsDir = path.join(process.cwd(), ".local-data", "home-records");
 
-// Receipts live in <user id>/<generated name>. The strict name rules out path tricks.
-export const isOwnReceiptPath = (receiptPath: string, userId: string) =>
-  receiptPath.startsWith(`${userId}/`) &&
-  /^[\w-]+\.(pdf|jpg|png|heic)$/.test(receiptPath.slice(userId.length + 1));
+// Receipts live in <uploader's user id>/<generated name>, and anyone in the uploader's
+// household may use them. The strict name rules out path tricks.
+export const isHouseholdReceiptPath = (receiptPath: string, memberIds: string[]) =>
+  memberIds.some(
+    (id) => receiptPath.startsWith(`${id}/`) && /^[\w-]+\.(pdf|jpg|png|heic)$/.test(receiptPath.slice(id.length + 1))
+  );
 
 export const removeReceiptFiles = async (paths: string[]) => {
   if (paths.length === 0) return;
@@ -63,14 +66,15 @@ const optionalCost = (value: unknown) => {
     : undefined;
 };
 
-const parseReceipts = (value: unknown, userId: string): Receipt[] | undefined => {
+const parseReceipts = async (value: unknown, userId: string): Promise<Receipt[] | undefined> => {
   if (value == null) return [];
   if (!Array.isArray(value) || value.length > 50) return undefined;
+  const memberIds = await householdMemberIds(userId);
   const receipts: Receipt[] = [];
   for (const entry of value) {
     const name = text(entry?.name, 200);
     const receiptPath = entry?.path;
-    if (!name || typeof receiptPath !== "string" || !isOwnReceiptPath(receiptPath, userId)) {
+    if (!name || typeof receiptPath !== "string" || !isHouseholdReceiptPath(receiptPath, memberIds)) {
       return undefined;
     }
     receipts.push({ name, path: receiptPath });
@@ -92,7 +96,7 @@ const parseImprovement = async (
   if (warranty_until === undefined) return { ok: false, error: "Invalid warranty date" };
   const cost = optionalCost(body.cost);
   if (cost === undefined) return { ok: false, error: "Invalid cost" };
-  const receipts = parseReceipts(body.receipts, userId);
+  const receipts = await parseReceipts(body.receipts, userId);
   if (!receipts) return { ok: false, error: "Invalid receipts" };
 
   return {
@@ -133,7 +137,7 @@ const parseService = async (
   if (!service_on) return { ok: false, error: "A valid service date is required" };
   const cost = optionalCost(body.cost);
   if (cost === undefined) return { ok: false, error: "Invalid cost" };
-  const receipts = parseReceipts(body.receipts, userId);
+  const receipts = await parseReceipts(body.receipts, userId);
   if (!receipts) return { ok: false, error: "Invalid receipts" };
 
   return {

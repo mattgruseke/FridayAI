@@ -86,7 +86,8 @@ export const recordStore = <Row extends StoredRow, Input extends object>(
   list: async (userId: string): Promise<Row[]> => {
     if (isLocalMode) return ((await queued(() => readLocal(file)))[table] ?? []) as Row[];
     const supabase = await createClient();
-    const { data, error } = await supabase.from(table).select("*").eq("user_id", userId);
+    // Row-level security limits this to the signed-in person's household.
+    const { data, error } = await supabase.from(table).select("*");
     if (error) throw error;
     return (data ?? []) as Row[];
   },
@@ -132,7 +133,6 @@ export const recordStore = <Row extends StoredRow, Input extends object>(
         .from(table)
         .select("*")
         .eq("id", id)
-        .eq("user_id", userId)
         .maybeSingle();
       if (readError) throw readError;
       if (!old) return null;
@@ -140,7 +140,6 @@ export const recordStore = <Row extends StoredRow, Input extends object>(
         .from(table)
         .update(input)
         .eq("id", id)
-        .eq("user_id", userId)
         .select("*")
         .single();
       if (error) throw error;
@@ -165,7 +164,6 @@ export const recordStore = <Row extends StoredRow, Input extends object>(
         .from(table)
         .delete()
         .eq("id", id)
-        .eq("user_id", userId)
         .select("*")
         .maybeSingle();
       if (error) throw error;
@@ -181,8 +179,8 @@ const errorMessage = (err: unknown) =>
   (err as { message?: string })?.message || "Something went wrong";
 
 // GET, POST, PUT ?id=, DELETE ?id= for one table. Row-level security
-// (supabase/schema.sql) limits queries to the signed-in user's rows; the user id
-// filters in recordStore are belt-and-braces.
+// (supabase/schema.sql) limits queries to the signed-in person's household, which
+// is what lets partners share. user_id on a row is who added it.
 export const recordRoutes = <Row extends StoredRow, Input extends object>(
   store: ReturnType<typeof recordStore<Row, Input>>,
   parse: (body: Record<string, unknown>, userId: string) => Promise<ParseResult<Input>>,

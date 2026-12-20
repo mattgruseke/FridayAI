@@ -52,7 +52,7 @@ export const listTasks = async (userId: string): Promise<Item[]> => {
     return [...localStore.items];
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.from("items").select("*").eq("user_id", userId);
+  const { data, error } = await supabase.from("items").select("*");
   if (error) throw error;
   return (data ?? []) as Item[];
 };
@@ -72,8 +72,7 @@ export const unassignProvider = async (userId: string, providerId: string) => {
   const { error } = await supabase
     .from("items")
     .update({ provider_id: null })
-    .eq("provider_id", providerId)
-    .eq("user_id", userId);
+    .eq("provider_id", providerId);
   if (error) throw error;
 };
 
@@ -85,6 +84,6 @@ export const deleteTask = async (userId: string, id: string) => {
     return;
   }
   const supabase = await createClient();
-  const { error } = await supabase.from("items").delete().eq("id", id).eq("user_id", userId);
+  const { error } = await supabase.from("items").delete().eq("id", id);
   if (error) throw error;
 };

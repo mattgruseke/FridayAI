@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requireUser } from "@/lib/auth";
+import { householdMemberIds } from "@/lib/household";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode } from "@/lib/local";
 
@@ -63,8 +64,9 @@ export async function DELETE(request: Request) {
   if (errorResponse) return errorResponse;
 
   const storagePath = new URL(request.url).searchParams.get("path") ?? "";
-  // Only the user's own folder, and no path tricks.
-  if (!storagePath.startsWith(`${user!.id}/`) || storagePath.includes("..")) {
+  // Only folders of people in this household, and no path tricks.
+  const memberIds = await householdMemberIds(user!.id);
+  if (!memberIds.some((id) => storagePath.startsWith(`${id}/`)) || storagePath.includes("..")) {
     return jsonResponse({ message: "Invalid path" }, 400);
   }
 

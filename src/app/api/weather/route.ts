@@ -25,7 +25,7 @@ const US_STATES: Record<string, string> = {
 };
 
 // The ZIP from the user's home intake (Home intake → address), if they've filled it in.
-const homeZip = async (userId: string): Promise<string | null> => {
+const homeZip = async (): Promise<string | null> => {
   let answers: Record<string, unknown> | null = null;
   if (isLocalMode) {
     try {
@@ -39,7 +39,6 @@ const homeZip = async (userId: string): Promise<string | null> => {
     const { data } = await supabase
       .from("intake_responses")
       .select("answers")
-      .eq("user_id", userId)
       .eq("agent", "home_manager")
       .maybeSingle();
     answers = (data?.answers as Record<string, unknown>) ?? null;
@@ -83,7 +82,7 @@ export async function GET(request: Request) {
     // Rounded to ~1 km: plenty for a forecast, and better cache hits.
     where = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, place: null };
   } else {
-    const zip = await homeZip(user!.id);
+    const zip = await homeZip();
     if (!zip) return jsonResponse({ needs_location: true });
     where = await geocodeZip(zip);
     if (!where) return jsonResponse({ needs_location: true });

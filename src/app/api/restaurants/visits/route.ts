@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return jsonResponse(visit, 201);
   }
 
-  // The insert policy also checks the restaurant belongs to this user.
+  // The insert policy also checks the restaurant belongs to this household.
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("restaurant_visits")
@@ -70,8 +70,7 @@ export async function DELETE(request: Request) {
   const { error } = await supabase
     .from("restaurant_visits")
     .delete()
-    .eq("id", id)
-    .eq("user_id", user!.id);
+    .eq("id", id);
 
   if (error) return jsonResponse({ message: error.message }, 500);
 

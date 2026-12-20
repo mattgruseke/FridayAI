@@ -5,9 +5,9 @@ import { isLocalMode } from "@/lib/local";
 import { parseRestaurant, readLocal, sortVisits, withRating, writeLocal } from "@/lib/restaurants";
 import type { Restaurant, RestaurantInput, RestaurantVisit } from "@/api/client";
 
-// The user's logged restaurants. Row-level security on `restaurants` and
+// The household's logged restaurants. Row-level security on `restaurants` and
 // `restaurant_visits` (supabase/schema.sql) limits queries to the signed-in
-// user's rows; the user_id filters below are belt-and-braces.
+// person's household. user_id on a row is who added it.
 
 const jsonResponse = (data: unknown, status = 200) =>
   NextResponse.json(data, { status });
@@ -45,7 +45,6 @@ export async function GET(request: Request) {
       .from("restaurants")
       .select("*, restaurant_visits(*)")
       .eq("id", id)
-      .eq("user_id", user!.id)
       .maybeSingle();
 
     if (error) return jsonResponse({ message: error.message }, 500);
@@ -58,7 +57,6 @@ export async function GET(request: Request) {
   const { data, error } = await supabase
     .from("restaurants")
     .select("*, restaurant_visits(rating)")
-    .eq("user_id", user!.id)
     .order("created_at", { ascending: false });
 
   if (error) return jsonResponse({ message: error.message }, 500);
@@ -128,7 +126,6 @@ export async function PUT(request: Request) {
     .from("restaurants")
     .update(update)
     .eq("id", id)
-    .eq("user_id", user!.id)
     .select("*, restaurant_visits(rating)")
     .maybeSingle();
 
@@ -158,8 +155,7 @@ export async function DELETE(request: Request) {
   const { error } = await supabase
     .from("restaurants")
     .delete()
-    .eq("id", id)
-    .eq("user_id", user!.id);
+    .eq("id", id);
 
   if (error) return jsonResponse({ message: error.message }, 500);
 
