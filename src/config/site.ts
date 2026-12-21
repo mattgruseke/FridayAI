@@ -34,21 +34,20 @@ export const siteConfig = {
   // Sidebar nav (and the mobile menu) once signed in.
   nav: [
     {
-      label: "Overview",
-      items: [
-        { href: "/how-friday-works", label: "How Friday works" },
-        { href: "/intake", label: "Home intake" },
-        { href: "/personal-intake", label: "Personal intake" },
-        { href: "/profile", label: "Profile" },
-      ],
-    },
-    {
       label: "Home",
       items: [
         { href: "/", label: "Dashboard" },
         { href: "/brain-dump", label: "Brain Dump" },
         { href: "/calendar", label: "Calendar" },
         { href: "/today", label: "Today" },
+      ],
+    },
+    {
+      label: "House",
+      items: [
+        { href: "/improvements", label: "Capital improvements" },
+        { href: "/maintenance", label: "Maintenance" },
+        { href: "/providers", label: "Service providers" },
       ],
     },
     {
@@ -61,19 +60,20 @@ export const siteConfig = {
       ],
     },
     {
-      label: "House",
-      items: [
-        { href: "/improvements", label: "Capital improvements" },
-        { href: "/maintenance", label: "Maintenance" },
-        { href: "/providers", label: "Service providers" },
-      ],
-    },
-    {
       label: "Life",
       items: [
         { href: "/restaurants", label: "Restaurants" },
         { href: "/entertainment", label: "Entertainment" },
         { href: "/food", label: "Meals and food" },
+      ],
+    },
+    {
+      label: "Overview",
+      items: [
+        { href: "/how-friday-works", label: "How Friday works" },
+        { href: "/intake", label: "Home intake" },
+        { href: "/personal-intake", label: "Personal intake" },
+        { href: "/profile", label: "Profile" },
       ],
     },
   ] satisfies NavGroup[],
