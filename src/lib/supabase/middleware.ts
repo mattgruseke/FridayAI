@@ -54,10 +54,11 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
 
-  // Everything is protected except the landing and auth pages. API routes do their
+  // Everything is protected except the landing and auth pages and the link-preview
+  // picture (opengraph-image), which iMessage etc. fetch signed out. API routes do their
   // own checks (requireUser) and return 401 JSON instead of a redirect.
   const isPublicRoute = request.nextUrl.pathname.match(
-    /^\/(welcome|privacy|login|signup|reset-password|api)(\/|$)/
+    /^\/(welcome|privacy|login|signup|reset-password|api|opengraph-image)(\/|$)/
   );
 
   if (!user && !isPublicRoute) {

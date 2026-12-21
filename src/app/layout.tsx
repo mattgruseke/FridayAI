@@ -12,11 +12,16 @@ export const metadata = {
   description: siteConfig.description,
   metadataBase: new URL(siteConfig.url),
   openGraph: {
-    title: siteConfig.name,
-    description: siteConfig.description,
+    title: siteConfig.shareTitle,
+    description: siteConfig.shareDescription,
     url: siteConfig.url,
     siteName: siteConfig.name,
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteConfig.shareTitle,
+    description: siteConfig.shareDescription,
   },
 };
 

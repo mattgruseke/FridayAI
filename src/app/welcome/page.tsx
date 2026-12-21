@@ -3,13 +3,13 @@
 // waitlist: everything else on the page supports that.
 
 import Link from "next/link";
+import { siteConfig } from "@/config/site";
 import WaitlistForm from "./WaitlistForm";
 import "./landing.css";
 
 export const metadata = {
-  title: "Friday: your household, off your mind",
-  description:
-    "One calm place for everything life and home throw at you. Friday is invite-only for now. Join the waitlist.",
+  title: siteConfig.shareTitle,
+  description: siteConfig.shareDescription,
 };
 
 const STEPS = [

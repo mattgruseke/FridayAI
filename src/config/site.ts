@@ -22,6 +22,12 @@ export const siteConfig = {
   description: "Your personal life-management system.",
   url: "https://www.meetfridayai.com",
 
+  // What link previews show (iMessage, Slack, LinkedIn...) and the landing page's
+  // browser tab. The preview picture is drawn by src/app/opengraph-image.tsx.
+  shareTitle: "Friday: your household, off your mind",
+  shareDescription:
+    "One calm place for everything life and home throw at you. Friday is invite-only for now. Join the waitlist.",
+
   // Signup requires a code from the `invite_codes` table when true.
   inviteOnly: true,
 
