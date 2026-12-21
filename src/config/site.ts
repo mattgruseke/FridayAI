@@ -20,7 +20,7 @@ export type NavGroup = {
 export const siteConfig = {
   name: "Friday",
   description: "Your personal life-management system.",
-  url: "http://localhost:3000",
+  url: "https://www.meetfridayai.com",
 
   // Signup requires a code from the `invite_codes` table when true.
   inviteOnly: true,

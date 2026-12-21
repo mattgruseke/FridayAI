@@ -7,6 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import api from "../api/client";
 import { siteConfig } from "@/config/site";
 import { useTheme } from "@/hooks/useTheme";
+import FeedbackDialog from "./FeedbackDialog";
 
 type Notification = {
   id: string;
@@ -29,6 +30,7 @@ const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const sidebarRef = useRef<HTMLDivElement | null>(null);
   const colorPickerRef = useRef<HTMLDivElement | null>(null);
@@ -96,6 +98,18 @@ const Header = () => {
     setMobileMenuOpen(false);
     setSidebarOpen(false);
     router.push("/admin/waitlist");
+  };
+
+  const handleAdminFeedbackClick = () => {
+    setMobileMenuOpen(false);
+    setSidebarOpen(false);
+    router.push("/admin/feedback");
+  };
+
+  const handleSendFeedbackClick = () => {
+    setMobileMenuOpen(false);
+    setSidebarOpen(false);
+    setFeedbackOpen(true);
   };
 
   const displayName = user?.email?.split("@")[0] || "user";
@@ -265,10 +279,20 @@ const Header = () => {
                 <button className="sidebar-item" onClick={handleProfileClick}>
                   Profile
                 </button>
+                <button className="sidebar-item" onClick={handleSendFeedbackClick}>
+                  Send feedback
+                </button>
                 {isAdmin && (
-                  <button className="sidebar-item" onClick={handleWaitlistClick}>
-                    Waitlist
-                  </button>
+                  <>
+                    <div className="sidebar-divider"></div>
+                    <button className="sidebar-item" onClick={handleWaitlistClick}>
+                      Waitlist
+                    </button>
+                    <button className="sidebar-item" onClick={handleAdminFeedbackClick}>
+                      Feedback
+                    </button>
+                    <div className="sidebar-divider"></div>
+                  </>
                 )}
                 <button
                   className="sidebar-item sidebar-logout"
@@ -323,10 +347,18 @@ const Header = () => {
             <button className="mobile-menu-item" onClick={handleProfileClick}>
               Profile
             </button>
+            <button className="mobile-menu-item" onClick={handleSendFeedbackClick}>
+              Send feedback
+            </button>
             {isAdmin && (
-              <button className="mobile-menu-item" onClick={handleWaitlistClick}>
-                Waitlist
-              </button>
+              <>
+                <button className="mobile-menu-item" onClick={handleWaitlistClick}>
+                  Waitlist
+                </button>
+                <button className="mobile-menu-item" onClick={handleAdminFeedbackClick}>
+                  Feedback
+                </button>
+              </>
             )}
             <button
               className="mobile-menu-item mobile-logout"
@@ -337,6 +369,8 @@ const Header = () => {
           </div>
         </div>
       )}
+
+      {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}
     </>
   );
 };

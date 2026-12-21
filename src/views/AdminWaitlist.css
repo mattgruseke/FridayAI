@@ -122,3 +122,10 @@
     align-items: flex-start;
   }
 }
+
+/* Feedback page (views/AdminFeedback.tsx) reuses the styles above. */
+.aw-message {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

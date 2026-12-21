@@ -79,3 +79,23 @@ export function inviteEmail(name: string | null, code: string, signupUrl: string
     text: `You're in, ${firstName(name)}!\n\nYour spot on Friday is ready. Create your account here (your invite code is already filled in):\n${signupUrl}\n\nYour personal invite code is ${code}. It works once and is good for 30 days.\n\nQuestions? Just reply.`,
   };
 }
+
+// To you, each time someone sends feedback from the app. Replying goes to them.
+export function feedbackAdminNotice(
+  entry: { kind: string; kindLabel: string; message: string; page: string | null; from: string },
+  adminUrl: string
+) {
+  const message = escape(entry.message).replace(/\n/g, "<br>");
+  const where = entry.page ? ` on ${escape(entry.page)}` : "";
+  return {
+    subject: `Feedback (${entry.kindLabel}): ${entry.message.replace(/\s+/g, " ").slice(0, 60)}`,
+    html: layout(
+      `${escape(entry.kindLabel)}`,
+      p(`From <strong>${escape(entry.from)}</strong>${where}`) +
+        `<blockquote style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #C4A063;background:#F6F1E6;font-size:16px;line-height:1.6;color:#0F1830;">${message}</blockquote>` +
+        button(adminUrl, "Open all feedback"),
+      "Reply to this email to answer them directly. You're getting this because you're Friday's admin."
+    ),
+    text: `${entry.kindLabel} from ${entry.from}${entry.page ? ` on ${entry.page}` : ""}\n\n${entry.message}\n\nAll feedback: ${adminUrl}`,
+  };
+}
