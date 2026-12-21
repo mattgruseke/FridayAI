@@ -38,5 +38,6 @@ tsconfig.tsbuildinfo
 !.env.example
 .vercel
 
-# Private brainstorm notes (repo is public)
+# Private brainstorm and competitor notes (repo is public)
 IDEAS.md
+COMPETITORS.md
