@@ -1,12 +1,18 @@
 // The landing page's waitlist form posts here. It's public (no sign-in). Supabase
-// stores the entry through join_waitlist() (supabase/schema.sql), so the waitlist
+// stores the entry through join_waitlist() (supabase/invites.sql), so the waitlist
 // table itself stays unreadable to visitors. Local mode saves to
 // .local-data/waitlist.json instead.
+//
+// The first time an email joins, two emails go out: "you're on the list" to them, and
+// a notice to ADMIN_NOTIFY_EMAIL. The form's second step (the optional checklist)
+// sends the same email again with `uses`, which only updates the entry.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { WAITLIST_USES } from "@/config/waitlist";
+import { adminNotifyEmail, sendEmail } from "@/lib/email";
+import { waitlistAdminNotice, waitlistWelcome } from "@/lib/emailTemplates";
 import { isLocalMode } from "@/lib/local";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,7 +49,7 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("join_waitlist", {
+  const { data: isNew, error } = await supabase.rpc("join_waitlist", {
     p_name: name,
     p_email: email,
     p_uses: uses,
@@ -51,6 +57,16 @@ export async function POST(request: Request) {
   if (error) {
     console.error("join_waitlist failed:", error.message);
     return fail("Something went wrong on our end. Please try again in a minute.", 500);
+  }
+
+  // Sending failures are logged in sendEmail and don't undo the signup.
+  if (isNew === true) {
+    const adminUrl = `${new URL(request.url).origin}/admin/waitlist`;
+    const admin = adminNotifyEmail();
+    await Promise.all([
+      sendEmail({ to: email, ...waitlistWelcome(name) }),
+      admin ? sendEmail({ to: admin, ...waitlistAdminNotice({ name, email, uses }, adminUrl) }) : null,
+    ]);
   }
   return NextResponse.json({ ok: true });
 }

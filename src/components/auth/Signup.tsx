@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { signUp, validateInviteCode } from "@/app/(auth)/actions";
 import { getErrorMessage } from "@/lib/errors";
@@ -22,6 +22,24 @@ const Signup = () => {
 
   const { isAuthenticated } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // An invite email links to /signup?code=...&email=..., so fill those in and, if the
+  // code is still good, skip straight to choosing a password.
+  useEffect(() => {
+    const code = searchParams?.get("code")?.trim();
+    const invitedEmail = searchParams?.get("email")?.trim();
+    if (invitedEmail) setEmail(invitedEmail);
+    if (!code) return;
+    setInviteCode(code);
+    if (!siteConfig.inviteOnly) return;
+    validateInviteCode(code)
+      .then(({ valid }) => {
+        if (valid) setStep(2);
+        else setError("That invite code has expired or was already used. Reply to your invite email for a new one.");
+      })
+      .catch(() => {});
+  }, [searchParams]);
 
   useEffect(() => {
     if (isAuthenticated) {

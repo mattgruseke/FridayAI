@@ -92,6 +92,12 @@ const Header = () => {
     router.push("/profile");
   };
 
+  const handleWaitlistClick = () => {
+    setMobileMenuOpen(false);
+    setSidebarOpen(false);
+    router.push("/admin/waitlist");
+  };
+
   const displayName = user?.email?.split("@")[0] || "user";
   const initials = displayName.slice(0, 2).toUpperCase();
 
@@ -259,6 +265,11 @@ const Header = () => {
                 <button className="sidebar-item" onClick={handleProfileClick}>
                   Profile
                 </button>
+                {isAdmin && (
+                  <button className="sidebar-item" onClick={handleWaitlistClick}>
+                    Waitlist
+                  </button>
+                )}
                 <button
                   className="sidebar-item sidebar-logout"
                   onClick={handleLogout}
@@ -312,6 +323,11 @@ const Header = () => {
             <button className="mobile-menu-item" onClick={handleProfileClick}>
               Profile
             </button>
+            {isAdmin && (
+              <button className="mobile-menu-item" onClick={handleWaitlistClick}>
+                Waitlist
+              </button>
+            )}
             <button
               className="mobile-menu-item mobile-logout"
               onClick={handleLogout}
