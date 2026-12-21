@@ -1,6 +1,7 @@
 import axios from "axios";
 import type { Cuisine, Occasion, Service } from "@/config/restaurants";
-import type { ImprovementType } from "@/config/homeRecords";
+import { toDateString, type ImprovementType } from "@/config/homeRecords";
+import type { RepeatUnit } from "@/config/repeat";
 import type { MediaKind, Vibe } from "@/config/entertainment";
 import type { Weather } from "@/config/weather";
 import type { IngredientGroup, MealCuisine, MealKind, MealMethod } from "@/config/meals";
@@ -138,7 +139,27 @@ export type Item = {
   created_at: string;
   completed_at: string | null;
   sort_order: number; // lower is higher priority
+  // Repeating tasks (src/config/repeat.ts); all missing on older rows.
+  repeat_unit?: RepeatUnit | null; // null: doesn't repeat
+  repeat_every?: number;
+  repeat_weekdays?: number[];
+  repeat_from_done?: boolean;
+  repeat_start?: string | null;
+  show_from?: string | null; // a waiting copy shows up in lists from this date
+  repeat_next_id?: string | null; // on a finished repeating task: the copy it made
 } & Ownership;
+
+// What a task's repeat is set to, as sent to the API. null stops it repeating.
+export type RepeatInput = {
+  unit: RepeatUnit;
+  every: number;
+  weekdays: number[];
+  from_done: boolean;
+} | null;
+
+// PUT /api/items returns the task, plus the copy a repeating task made when checked
+// off, or the id of the copy it took back when un-checked.
+export type ItemUpdateResult = Item & { spawned?: Item | null; removed_id?: string | null; repeat_error?: string };
 
 // Entertainment: things to watch, read or listen to. Its own list, never a task.
 export type WatchItem = {
@@ -174,8 +195,13 @@ export const mediaAPI = {
       .then((res) => res.data),
 };
 
+// Today on this device, so "waiting until" dates follow the person's own clock.
+const localToday = () => toDateString(new Date());
+
 export const itemsAPI = {
-  getAll: () => fetchAPI<Item[]>("/items"),
+  // Repeat copies still waiting to show up are left out unless `upcoming` is set.
+  getAll: ({ upcoming = false }: { upcoming?: boolean } = {}) =>
+    fetchAPI<Item[]>(`/items?today=${localToday()}${upcoming ? "&upcoming=1" : ""}`),
 
   create: (
     title: string,
@@ -190,10 +216,15 @@ export const itemsAPI = {
       body: JSON.stringify({ title, flag, notes, is_private }),
     }),
 
-  update: (id: string, data: Partial<Pick<Item, "title" | "done" | "status" | "box" | "notes" | "scheduled_on" | "scheduled_time" | "due_on" | "provider_id" | "flag" | "is_private">>) =>
-    fetchAPI<Item>(`/items?id=${encodeURIComponent(id)}`, {
+  update: (
+    id: string,
+    data: Partial<Pick<Item, "title" | "done" | "status" | "box" | "notes" | "scheduled_on" | "scheduled_time" | "due_on" | "provider_id" | "flag" | "is_private">> & {
+      repeat?: RepeatInput;
+    }
+  ) =>
+    fetchAPI<ItemUpdateResult>(`/items?id=${encodeURIComponent(id)}`, {
       method: "PUT",
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, today: localToday() }),
     }),
 
   // ids in their new order, highest priority first.

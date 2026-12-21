@@ -3,6 +3,7 @@
 
 import type { Item, ItemBox, ItemFlag, ItemStatus } from "@/api/client";
 import { fromDateString, today } from "./homeRecords";
+import { isWaiting } from "./repeat";
 
 export const BOXES: { id: ItemBox; label: string; hint: string }[] = [
   { id: "urgent_important", label: "Urgent & important", hint: "Deal with these first" },
@@ -83,7 +84,9 @@ export const STATUS_COLUMNS: { id: ItemStatus; label: string; hint: string }[] =
 ];
 
 // Open tasks still to flag; the sidebar shows the count.
-export const needsSorting = (items: Item[]) => items.filter((i) => !i.done && !i.flag).length;
+// Repeat copies still waiting to show up don't count.
+export const needsSorting = (items: Item[]) =>
+  items.filter((i) => !i.done && !i.flag && !isWaiting(i, today())).length;
 
 // Fired when the count changes, so the sidebar's badge keeps up without reloading.
 export const SORTING_EVENT = "friday:tasks-to-sort";

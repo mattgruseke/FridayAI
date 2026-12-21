@@ -10,6 +10,14 @@ import { ITEM_BOXES, ITEM_FLAGS, ITEM_STATUSES, type ItemBox, type ItemFlag, typ
 import { isValidTime, normalizeTime } from "@/config/familyCalendar";
 import { isRealDate } from "@/lib/recordStore";
 import { moveEntertainmentOutOfTasks } from "@/lib/watchlist";
+import { getTask, parseRepeat, repeatColumns, spawnNext, takeBackNext } from "@/lib/repeatTasks";
+import { isWaiting, showFromFor } from "@/config/repeat";
+import { toDateString } from "@/config/homeRecords";
+import type { Item } from "@/api/client";
+
+// The person's own date, sent by the app (?today= or { today }), so "waiting until"
+// follows their clock rather than the server's. Falls back to the server's date.
+const todayFrom = (value: unknown) => (isRealDate(value) ? value : toDateString(new Date()));
 
 const isStatus = (value: unknown): value is ItemStatus =>
   ITEM_STATUSES.includes(value as ItemStatus);
@@ -25,9 +33,11 @@ const isFlag = (value: unknown): value is ItemFlag => ITEM_FLAGS.includes(value 
 const jsonResponse = (data: unknown, status = 200) =>
   NextResponse.json(data, { status });
 
-// GET /api/items — the current user's tasks in priority order. Tasks are only tasks:
-// entertainment saved as tasks before it had its own list moves there first.
-export async function GET() {
+// GET /api/items?today=YYYY-MM-DD[&upcoming=1] — the current user's tasks in priority
+// order. Tasks are only tasks: entertainment saved as tasks before it had its own list
+// moves there first. Repeat copies still waiting to show up (show_from after today)
+// are left out unless upcoming=1.
+export async function GET(request: Request) {
   const { user, errorResponse } = await requireUser();
   if (errorResponse) return errorResponse;
 
@@ -37,15 +47,20 @@ export async function GET() {
     // The tasks still load; the move is tried again next time.
   }
 
+  const params = new URL(request.url).searchParams;
+  const today = todayFrom(params.get("today"));
+  const upcoming = params.get("upcoming") === "1";
+  const shown = (items: Item[]) => (upcoming ? items : items.filter((i) => !isWaiting(i, today)));
+
   if (isLocalMode) {
     await loadLocalTasks();
-    return jsonResponse([...localStore.items].sort((a, b) => a.sort_order - b.sort_order));
+    return jsonResponse(shown([...localStore.items].sort((a, b) => a.sort_order - b.sort_order)));
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("items").select("*").order("sort_order");
   if (error) return jsonResponse({ message: error.message }, 500);
-  return jsonResponse(data || []);
+  return jsonResponse(shown((data || []) as Item[]));
 }
 
 // POST /api/items
@@ -81,8 +96,10 @@ export async function POST(request: Request) {
 // Body: { title?: string, done?: boolean, status?: ItemStatus, notes?: string | null,
 //         scheduled_on?: string | null, scheduled_time?: string | null,
 //         due_on?: string | null, provider_id?: string | null, flag?: ItemFlag | null,
-//         is_private?: boolean }
+//         is_private?: boolean, repeat?: RepeatInput, today?: YYYY-MM-DD }
 // scheduled_time is read along with scheduled_on, since a time needs a date.
+// Checking off a repeating task also makes its next copy (returned as `spawned`);
+// un-checking it takes that copy back (its id returned as `removed_id`).
 export async function PUT(request: Request) {
   const supabase = await createClient();
   const { user, errorResponse } = await requireUser();
@@ -146,9 +163,43 @@ export async function PUT(request: Request) {
     }
     update.provider_id = providerId;
   }
+  // Repeats: these need the task as it is now.
+  const today = todayFrom(payload.today);
+  const touchesRepeat = "repeat" in payload || "due_on" in update || "done" in update;
+  const current = touchesRepeat ? await getTask(id).catch(() => null) : null;
+  if (touchesRepeat && !current) return jsonResponse({ message: "Not found" }, 404);
+
+  if ("repeat" in payload) {
+    const parsed = parseRepeat(payload.repeat);
+    if ("error" in parsed) return jsonResponse({ message: parsed.error }, 400);
+    const due = "due_on" in update ? (update.due_on as string | null) : (current!.due_on ?? null);
+    Object.assign(update, repeatColumns(parsed.repeat, due, today));
+  } else if ("due_on" in update && current!.repeat_unit) {
+    // Moving a repeating task's date moves its schedule with it.
+    const due = update.due_on as string | null;
+    if (due) update.repeat_start = due;
+    update.show_from = due ? showFromFor(current!.repeat_unit, due, today) : null;
+  }
+  // Something checked off shows wherever finished tasks do, even an early copy.
+  if (update.done === true && current?.show_from) update.show_from = null;
+
   if (Object.keys(update).length === 0) {
     return jsonResponse({ message: "No valid fields to update" }, 400);
   }
+
+  const justDone = update.done === true && current && !current.done;
+  const justReopened = update.done === false && current && current.done;
+
+  // After the save: make or take back the next copy of a repeating task.
+  const followUp = async (saved: Item) => {
+    const result: { spawned: Item | null; removed_id: string | null } = { spawned: null, removed_id: null };
+    if (justDone && saved.repeat_unit && !saved.repeat_next_id) {
+      result.spawned = await spawnNext(user!.id, saved, today, today);
+    } else if (justReopened && saved.repeat_next_id) {
+      result.removed_id = await takeBackNext(user!.id, saved);
+    }
+    return result;
+  };
 
   if (isLocalMode) {
     await loadLocalTasks();
@@ -156,7 +207,8 @@ export async function PUT(request: Request) {
     if (!item) return jsonResponse({ message: "Not found" }, 404);
     Object.assign(item, update);
     await saveLocalTasks();
-    return jsonResponse(item);
+    const extra = await followUp(item);
+    return jsonResponse({ ...(await getTask(id)), ...extra });
   }
 
   const { data, error } = await supabase
@@ -169,7 +221,15 @@ export async function PUT(request: Request) {
   if (error) return jsonResponse({ message: error.message }, 500);
   if (!data) return jsonResponse({ message: "Not found" }, 404);
 
-  return jsonResponse(data);
+  // The task itself saved either way; a failed copy is reported, not undone.
+  try {
+    const extra = await followUp(data as Item);
+    const next_id = extra.spawned ? extra.spawned.id : extra.removed_id ? null : data.repeat_next_id;
+    return jsonResponse({ ...data, repeat_next_id: next_id, ...extra });
+  } catch (err) {
+    console.error("repeat follow-up failed:", err);
+    return jsonResponse({ ...data, repeat_error: "Saved, but the next repeat couldn't be made. Refresh to check." });
+  }
 }
 
 // DELETE /api/items?id=xxx

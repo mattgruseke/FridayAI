@@ -30,6 +30,8 @@ import {
   STATUS_LABELS,
 } from "../config/tasks";
 import { useToast } from "../hooks/useToast";
+import { isWaiting } from "../config/repeat";
+import { fromDateString, today } from "../config/homeRecords";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
 import "../views/FamilyCalendar.css";
@@ -190,8 +192,9 @@ const Tasks = () => {
     const saved = window.localStorage.getItem(VIEW_KEY);
     if (!window.location.hash && VIEWS.some((v) => v.id === saved)) setView(saved as View);
 
+    // With repeat copies still waiting to show up: the list shows them under Coming up.
     api.items
-      .getAll()
+      .getAll({ upcoming: true })
       .then((loaded) => {
         setItems(loaded);
         setStatus("ready");
@@ -221,7 +224,10 @@ const Tasks = () => {
     window.localStorage.setItem(VIEW_KEY, next);
   };
 
-  const open = useMemo(() => items.filter((i) => !i.done).sort((a, b) => a.sort_order - b.sort_order), [items]);
+  const open = useMemo(
+    () => items.filter((i) => !i.done && !isWaiting(i, today())).sort((a, b) => a.sort_order - b.sort_order),
+    [items]
+  );
   const finished = items.filter((i) => i.done);
 
   // Shows the change right away, and puts it back if it doesn't save.
@@ -232,6 +238,15 @@ const Tasks = () => {
     try {
       const updated = await api.items.update(item.id, payload);
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...pick(updated) } : i)));
+      // A repeating task checked off brings its next copy; un-checked, takes it back.
+      const { spawned, removed_id } = updated;
+      if (spawned) {
+        setItems((prev) => [...prev.filter((i) => i.id !== spawned.id), spawned]);
+        const due = fromDateString(spawned.due_on!).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        showToast(`Next one added, due ${due}`, "info");
+      }
+      if (removed_id) setItems((prev) => prev.filter((i) => i.id !== removed_id));
+      if (updated.repeat_error) showToast(updated.repeat_error, "error");
     } catch (err) {
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...pick(item) } : i)));
       showToast(getErrorMessage(err), "error");

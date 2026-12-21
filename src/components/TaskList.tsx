@@ -36,6 +36,9 @@ import {
 } from "../config/tasks";
 import { getErrorMessage } from "../lib/errors";
 import LinkPanel from "./LinkPanel";
+import RepeatField from "./RepeatField";
+import { describeRepeat, isWaiting, ruleOf } from "../config/repeat";
+import type { ItemUpdateResult, RepeatInput } from "../api/client";
 import "./TaskList.css";
 
 const STATUSES = Object.keys(STATUS_LABELS) as ItemStatus[];
@@ -192,6 +195,7 @@ type RowActions = {
   onProvider: (item: Item, providerId: string | null) => void;
   providers: ServiceProvider[];
   onDue: (item: Item, date: string | null) => void;
+  onRepeat: (item: Item, repeat: RepeatInput) => void;
   onDelete: (item: Item) => void;
   onExpand: (id: string | null) => void;
   expandedId: string | null;
@@ -270,6 +274,7 @@ const TaskDetails = ({
   onEdit,
   onSchedule,
   onProvider,
+  onRepeat,
   providers,
   onClose,
 }: {
@@ -277,6 +282,7 @@ const TaskDetails = ({
   onEdit: RowActions["onEdit"];
   onSchedule: RowActions["onSchedule"];
   onProvider: RowActions["onProvider"];
+  onRepeat: RowActions["onRepeat"];
   providers: ServiceProvider[];
   onClose: () => void;
 }) => {
@@ -357,6 +363,7 @@ const TaskDetails = ({
           </button>
         )}
       </div>
+      {!item.done && <RepeatField key={`${item.id}-${item.repeat_unit ?? "none"}`} item={item} onRepeat={onRepeat} />}
       <ProviderField item={item} providers={providers} onProvider={onProvider} />
       <label className="task-field">
         <span className="task-field-label">Notes</span>
@@ -392,6 +399,7 @@ const RowBody = ({
   onProvider,
   providers,
   onDue,
+  onRepeat,
   onDelete,
   onExpand,
   expandedId,
@@ -443,6 +451,12 @@ const RowBody = ({
       {/* Clicking the line under the name opens the task too; the name is the keyboard way in. */}
       <div className="item-meta task-meta" onClick={() => onExpand(expandedId === item.id ? null : item.id)}>
         {meta}
+        {item.repeat_unit && !item.done && (
+          <span className="task-repeat-tag" title="Repeats">
+            {" "}
+            · ↻ {describeRepeat(ruleOf(item)!)}
+          </span>
+        )}
         {item.scheduled_on && (
           <span className="task-when"> · Scheduled {formatScheduled(item.scheduled_on, item.scheduled_time)}</span>
         )}
@@ -494,6 +508,7 @@ const RowBody = ({
         onEdit={onEdit}
         onSchedule={onSchedule}
         onProvider={onProvider}
+        onRepeat={onRepeat}
         providers={providers}
         onClose={() => onExpand(null)}
       />
@@ -572,6 +587,7 @@ type TaskListProps = {
 // of finished ones. One list: flags and due dates mark what matters, not sections.
 const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
   const [showFinished, setShowFinished] = useState(false);
+  const [showComingUp, setShowComingUp] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [providers, setProviders] = useState<ServiceProvider[]>([]);
@@ -590,6 +606,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
       setFilter("all");
       setExpandedId(item.id);
       if (item.done) setShowFinished(true);
+      if (isWaiting(item, today())) setShowComingUp(true);
       requestAnimationFrame(() =>
         document.getElementById(`task-${item.id}`)?.scrollIntoView({ block: "center" })
       );
@@ -605,7 +622,12 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
     api.home.providers.getAll().then(setProviders).catch(() => {});
   }, []);
 
-  const open = items.filter((i) => !i.done).sort((a, b) => a.sort_order - b.sort_order);
+  // Repeat copies wait under "Coming up" until shortly before they're due.
+  const now = today();
+  const comingUp = items
+    .filter((i) => isWaiting(i, now))
+    .sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""));
+  const open = items.filter((i) => !i.done && !isWaiting(i, now)).sort((a, b) => a.sort_order - b.sort_order);
   const finished = items.filter((i) => i.done).sort((a, b) => completedTime(b) - completedTime(a));
 
   // An opened task stays put when its status changes, so picking Scheduled while
@@ -645,8 +667,37 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
     try {
       const updated = await api.items.update(item.id, payload);
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...pick(updated) } : i)));
+      afterRepeat(updated);
     } catch (err) {
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...pick(item) } : i)));
+      showToast(getErrorMessage(err), "error");
+    }
+  };
+
+  // A repeating task checked off comes back with its next copy; un-checked, with the
+  // id of the copy it took back.
+  const afterRepeat = (updated: ItemUpdateResult) => {
+    const { spawned, removed_id } = updated;
+    if (spawned) {
+      setItems((prev) => [...prev.filter((i) => i.id !== spawned.id), spawned]);
+      showToast(
+        isWaiting(spawned, today())
+          ? `Next one added under Coming up, due ${formatDue(spawned.due_on!)}`
+          : `Next one added, due ${formatDue(spawned.due_on!)}`,
+        "info"
+      );
+    }
+    if (removed_id) setItems((prev) => prev.filter((i) => i.id !== removed_id));
+    if (updated.repeat_error) showToast(updated.repeat_error, "error");
+  };
+
+  // Setting a repeat can also set the due date, so the whole saved task comes back.
+  const handleRepeat = async (item: Item, repeat: RepeatInput) => {
+    try {
+      const { spawned: _s, removed_id: _r, repeat_error: _e, ...saved } = await api.items.update(item.id, { repeat });
+      setItems((prev) => prev.map((i) => (i.id === item.id ? saved : i)));
+      if (repeat && !item.due_on && saved.due_on) showToast(`Repeats. First one due ${formatDue(saved.due_on)}`, "info");
+    } catch (err) {
       showToast(getErrorMessage(err), "error");
     }
   };
@@ -732,6 +783,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
     onProvider: handleProvider,
     providers,
     onDue: handleDue,
+    onRepeat: handleRepeat,
     onDelete: handleDelete,
     onExpand: setExpandedId,
     expandedId,
@@ -798,6 +850,31 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
             </div>
           </SortableContext>
         </DndContext>
+      )}
+
+      {comingUp.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="task-heading task-heading--toggle"
+            aria-expanded={showComingUp}
+            onClick={() => setShowComingUp((prev) => !prev)}
+          >
+            <span className={`task-chevron${showComingUp ? " task-chevron--open" : ""}`} aria-hidden="true">
+              ›
+            </span>
+            Coming up <span className="task-count">{comingUp.length}</span>
+          </button>
+          {showComingUp && (
+            <div>
+              {comingUp.map((item) => (
+                <div key={item.id} id={`task-${item.id}`} className="list-item task-row task-row--finished">
+                  <RowBody item={item} meta={`Shows up ${formatDue(item.show_from!)}`} {...actions} />
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <button

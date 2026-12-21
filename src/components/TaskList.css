@@ -458,3 +458,57 @@ body.dark-mode .task-status--scheduled {
 .task-status--done {
   --status-color: var(--success);
 }
+
+/* Repeats (components/RepeatField.tsx) */
+.task-repeat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.task-repeat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.task-repeat-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.task-repeat-every {
+  width: 72px;
+}
+
+.task-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.task-weekday {
+  --status-color: var(--accent-text);
+  min-width: 44px;
+  font-size: 12px;
+}
+
+.task-weekday[aria-pressed="true"] {
+  cursor: pointer;
+}
+
+.task-repeat-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.task-repeat-tag {
+  color: var(--accent-text);
+}

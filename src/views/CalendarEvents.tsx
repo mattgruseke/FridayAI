@@ -47,6 +47,10 @@ const MODES = [
 type Mode = (typeof MODES)[number]["id"];
 
 // All-day first, then by time.
+// Where a task sits on the calendar: the day it's booked for, or for a repeating task
+// with no booking, its next due date.
+const calendarDate = (task: Item) => task.scheduled_on ?? (task.repeat_unit ? task.due_on ?? null : null);
+
 const byTime = (a: CalendarEvent, b: CalendarEvent) =>
   (a.start_time ?? "").localeCompare(b.start_time ?? "") || a.title.localeCompare(b.title);
 
@@ -375,7 +379,8 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
   }, []);
 
   useEffect(() => {
-    Promise.all([api.calendar.events.getAll(), api.items.getAll()])
+    // With repeat copies still waiting to show up: the next one belongs on the calendar.
+    Promise.all([api.calendar.events.getAll(), api.items.getAll({ upcoming: true })])
       .then(([loadedEvents, items]) => {
         setEvents(loadedEvents);
         setTasks(items);
@@ -406,7 +411,8 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
   const tasksByDate = useMemo(() => {
     const map = new Map<string, Item[]>();
     for (const task of tasks) {
-      if (task.scheduled_on) map.set(task.scheduled_on, [...(map.get(task.scheduled_on) ?? []), task]);
+      const date = calendarDate(task);
+      if (date) map.set(date, [...(map.get(date) ?? []), task]);
     }
     map.forEach((list) =>
       list.sort((a, b) => (a.scheduled_time ?? "").localeCompare(b.scheduled_time ?? ""))
@@ -511,8 +517,8 @@ const CalendarEvents = ({ showToast }: { showToast: ShowToast }) => {
       .filter((event) => feedsById.has(event.feed_id))
       .map((event) => ({ kind: "feed" as const, date: event.date, title: event.title, feedEvent: event }));
     const booked = tasks
-      .filter((task) => task.scheduled_on && !task.done)
-      .map((task) => ({ kind: "task" as const, date: task.scheduled_on as string, title: task.title, task }));
+      .filter((task) => calendarDate(task) && !task.done)
+      .map((task) => ({ kind: "task" as const, date: calendarDate(task) as string, title: task.title, task }));
     return [...own, ...outside, ...booked, ...holidays]
       .filter((entry) => entry.date >= now && entry.date <= end)
       .sort((a, b) => a.date.localeCompare(b.date))
