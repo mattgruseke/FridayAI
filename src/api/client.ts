@@ -3,6 +3,7 @@ import type { Cuisine, Occasion, Service } from "@/config/restaurants";
 import { toDateString, type ImprovementType } from "@/config/homeRecords";
 import type { RepeatUnit } from "@/config/repeat";
 import type { MediaKind, Vibe } from "@/config/entertainment";
+import type { DashboardLayout } from "@/config/dashboard";
 import type { Weather } from "@/config/weather";
 import type { IngredientGroup, MealCuisine, MealKind, MealMethod } from "@/config/meals";
 
@@ -712,7 +713,7 @@ export const listsAPI = {
 
 // Profile API
 export const profileAPI = {
-  update: (data: { full_name?: string; task_view?: string }) =>
+  update: (data: { full_name?: string; task_view?: string; dashboard?: DashboardLayout }) =>
     fetchAPI("/profile", {
       method: "PATCH",
       body: JSON.stringify(data),

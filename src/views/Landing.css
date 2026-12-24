@@ -206,3 +206,40 @@
     padding: 40px 16px 64px;
   }
 }
+
+/* Customize, above the widgets */
+.dash-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 14px 0 10px;
+}
+
+.dash-customize {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  font-family: var(--font);
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dash-customize:hover {
+  color: var(--text);
+  border-color: var(--muted-dim);
+}
+
+/* The widgets, in each person's order */
+.dash-widgets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash-widget > .weather-card {
+  margin-bottom: 0;
+}

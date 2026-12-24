@@ -1,11 +1,4 @@
-/* ── The week ahead on the Dashboard (see src/components/WeekAhead.tsx) ── */
-.week-ahead {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 40px;
-}
-
+/* ── The week ahead on the Dashboard (see src/components/WeekCards.tsx) ── */
 .week-card {
   padding: 14px 20px 10px;
   background: var(--surface);
@@ -13,12 +6,11 @@
   border-radius: 14px;
 }
 
-.week-muted {
-  margin-bottom: 40px;
-  padding: 16px 20px;
-  font-size: 13.5px;
+.week-loading {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--muted);
-  text-align: center;
 }
 
 .week-head {
@@ -113,4 +105,9 @@
 /* A stretch nobody's covering: noticeable, not alarming. */
 .week-gap {
   color: #b7791f;
+}
+
+/* A row with no day column (tasks, goals, upkeep, Brain Dump). */
+.week-row--single {
+  grid-template-columns: minmax(0, 1fr);
 }

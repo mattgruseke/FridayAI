@@ -18,6 +18,7 @@ export type UserProfile = {
   full_name?: string;
   invite_code_used?: string;
   task_view?: string | null; // the Tasks page's default view (supabase/partner-invites.sql)
+  dashboard?: unknown; // Dashboard widgets' order and on/off (supabase/dashboard.sql)
   [key: string]: unknown;
 } | null;
 

@@ -1,43 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import Link from "next/link";
+import { useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import api from "../api/client";
-import type { Item } from "../api/client";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
 import { COUNTS_EVENT } from "@/config/lists";
+import type { WidgetId } from "@/config/dashboard";
+import { useDashboardLayout } from "@/hooks/useDashboardLayout";
 import WeatherCard from "../components/WeatherCard";
-import WeekAhead from "../components/WeekAhead";
+import { ChildcareCard, ComingUpCard, DinnersCard, useWeekData } from "../components/WeekCards";
+import { BrainDumpCard, GoalsCard, TasksCard, UpkeepCard } from "../components/DashboardCards";
+import CustomizeDashboard from "../components/CustomizeDashboard";
 
-// The Dashboard, and the signed-in landing page for now: greeting, a quick-capture
-// box that drops straight into the Brain Dump, weather, the week ahead (what's on, who
-// has the kids, dinners), and "On your radar" — open tasks, highest priority first.
-
-const RADAR_LIMIT = 4;
+// The Dashboard, and the signed-in landing page: greeting, a quick-capture box that
+// drops straight into the Brain Dump, then the widgets each person picked, in their
+// order (Customize; src/config/dashboard.ts lists them).
 
 const greetingFor = (hour: number) =>
   hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
+const WEEK_WIDGETS: WidgetId[] = ["coming_up", "childcare", "dinners"];
+
 const Landing = () => {
   const { user, fullName } = useAuth();
-  const [items, setItems] = useState<Item[] | null>(null);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const { showToast, toastElement } = useToast();
+  const { layout, setLayout } = useDashboardLayout();
 
-  useEffect(() => {
-    api.items
-      .getAll()
-      .then(setItems)
-      .catch(() => setItems([]));
-  }, []);
+  const shown = layout.order.filter((id) => !layout.hidden.includes(id));
+  // The three week widgets share one load, made only if any of them is shown.
+  const week = useWeekData(shown.some((id) => WEEK_WIDGETS.includes(id)));
 
   const name = fullName.split(" ")[0] || user?.email?.split("@")[0] || "there";
-  const open = (items ?? []).filter((i) => !i.done);
-  const radar = open.slice(0, RADAR_LIMIT);
 
   const handleCapture = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -60,6 +58,17 @@ const Landing = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const widgets: Record<WidgetId, () => ReactNode> = {
+    weather: () => <WeatherCard />,
+    coming_up: () => <ComingUpCard week={week} />,
+    childcare: () => <ChildcareCard week={week} />,
+    dinners: () => <DinnersCard week={week} />,
+    tasks: () => <TasksCard />,
+    upkeep: () => <UpkeepCard />,
+    goals: () => <GoalsCard />,
+    brain_dump: () => <BrainDumpCard />,
   };
 
   return (
@@ -86,54 +95,34 @@ const Landing = () => {
         </button>
       </form>
 
-      <div className="chip-row">
-        <Link href="/calendar" className="chip">
-          This week&apos;s plan
-        </Link>
-        <Link href="/brain-dump" className="chip">
-          Sort my Brain Dump
-        </Link>
-        <Link href="/food" className="chip">
-          What&apos;s for dinner
-        </Link>
+      <div className="dash-toolbar">
+        <button type="button" className="dash-customize" onClick={() => setCustomizing(true)}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+            <circle cx="16" cy="6" r="2" />
+            <circle cx="10" cy="12" r="2" />
+            <circle cx="18" cy="18" r="2" />
+          </svg>
+          Customize
+        </button>
       </div>
 
-      <WeatherCard />
+      <div className="dash-widgets">
+        {shown.map((id) => (
+          <div key={id} className="dash-widget">
+            {widgets[id]()}
+          </div>
+        ))}
+        {shown.length === 0 && (
+          <p className="radar-empty">
+            Your dashboard is empty. Tap Customize to choose what to show.
+          </p>
+        )}
+      </div>
 
-      <WeekAhead />
-
-      <div className="radar-label">On your radar</div>
-      {items === null ? (
-        <p className="radar-empty">Loading…</p>
-      ) : radar.length === 0 ? (
-        <p className="radar-empty">
-          Nothing on your radar yet.{" "}
-          <Link href="/tasks">Add a task →</Link>
-        </p>
-      ) : (
-        <div className="feed">
-          {radar.map((item) => (
-            <Link key={item.id} href={`/tasks#task-${item.id}`} className="feed-item">
-              <span className="feed-marker" />
-              <span className="feed-body">
-                <span className="feed-agent">Task</span>
-                <span className="feed-title">{item.title}</span>
-                <span className="feed-sub">
-                  Added {new Date(item.created_at).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
-                </span>
-                <span className="feed-cta">Open task →</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+      {customizing && (
+        <CustomizeDashboard layout={layout} onChange={setLayout} onClose={() => setCustomizing(false)} />
       )}
-
-      {open.length > RADAR_LIMIT && (
-        <Link href="/tasks" className="radar-more">
-          + {open.length - RADAR_LIMIT} more tasks →
-        </Link>
-      )}
-
       {toastElement}
     </div>
   );

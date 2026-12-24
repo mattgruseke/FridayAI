@@ -1,0 +1,110 @@
+/* Customize dashboard (components/CustomizeDashboard.tsx). The overlay is .fb-overlay
+   (FeedbackDialog.css), the close button .help-close (HelpDialog.css), and the switch
+   .theme-toggle (Header.css). */
+
+.cust-dialog {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.cust-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cust-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.cust-sub {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.cust-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 16px 24px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cust-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.cust-row--dragging {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--shadow);
+}
+
+.cust-row--off .cust-label {
+  color: var(--muted);
+}
+
+.cust-handle {
+  display: flex;
+  padding: 6px;
+  border: none;
+  background: none;
+  color: var(--muted-dim);
+  cursor: grab;
+  touch-action: none;
+}
+
+.cust-handle:active {
+  cursor: grabbing;
+}
+
+.cust-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cust-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cust-blurb {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cust-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+}

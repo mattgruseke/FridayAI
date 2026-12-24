@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode, localStore } from "@/lib/local";
+import { normalizeLayout } from "@/config/dashboard";
 
 // Keep in sync with VIEWS in src/views/Tasks.tsx and the check in
 // supabase/partner-invites.sql.
@@ -60,6 +61,10 @@ export async function PATCH(request: Request) {
   }
   if (TASK_VIEWS.includes(payload.task_view)) {
     allowed.task_view = payload.task_view;
+  }
+  if (payload.dashboard && typeof payload.dashboard === "object") {
+    // Only known widgets are kept (normalizeLayout), so nothing else can be stored.
+    allowed.dashboard = normalizeLayout(payload.dashboard);
   }
 
   if (Object.keys(allowed).length === 0) {
