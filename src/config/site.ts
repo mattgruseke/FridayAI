@@ -1,3 +1,5 @@
+import type { IconName } from "@/components/Icon";
+
 // Edit this file to rebrand the app. Everything user-facing that names the
 // product, links in the nav, or picks the default theme reads from here.
 
@@ -7,13 +9,17 @@ export type AccentTheme = {
   hex: string;
 };
 
+// Icon names come from src/components/Icon.tsx.
 export type NavItem = {
   href: string;
   label: string;
+  icon: IconName;
 };
 
 export type NavGroup = {
   label?: string;
+  icon?: IconName;
+  tone?: string; // the section's tile color
   items: NavItem[];
 };
 
@@ -38,34 +44,42 @@ export const siteConfig = {
   nav: [
     {
       label: "Home",
+      icon: "sun",
+      tone: "#C4A063",
       items: [
-        { href: "/", label: "Dashboard" },
-        { href: "/brain-dump", label: "Brain Dump" },
-        { href: "/calendar", label: "Calendar" },
+        { href: "/", label: "Dashboard", icon: "grid" },
+        { href: "/brain-dump", label: "Brain Dump", icon: "inbox" },
+        { href: "/calendar", label: "Calendar", icon: "calendar" },
       ],
     },
     {
       label: "House",
+      icon: "house",
+      tone: "#E07A4F",
       items: [
-        { href: "/improvements", label: "Capital improvements" },
-        { href: "/maintenance", label: "Maintenance" },
-        { href: "/providers", label: "Service providers" },
+        { href: "/improvements", label: "Capital improvements", icon: "hammer" },
+        { href: "/maintenance", label: "Maintenance", icon: "wrench" },
+        { href: "/providers", label: "Service providers", icon: "phone" },
       ],
     },
     {
       label: "Lists",
+      icon: "checklist",
+      tone: "#4FB3C9",
       items: [
-        { href: "/tasks", label: "Tasks" },
-        { href: "/goals", label: "Goals" },
-        { href: "/ideas", label: "Ideas" },
-        { href: "/notes", label: "Notes" },
+        { href: "/tasks", label: "Tasks", icon: "checkSquare" },
+        { href: "/goals", label: "Goals", icon: "target" },
+        { href: "/ideas", label: "Ideas", icon: "lightbulb" },
+        { href: "/notes", label: "Notes", icon: "note" },
       ],
     },
     {
       label: "Life",
+      icon: "heart",
+      tone: "#E06C84",
       items: [
-        { href: "/restaurants", label: "Restaurants" },
-        { href: "/food", label: "Meals and food" },
+        { href: "/restaurants", label: "Restaurants", icon: "utensils" },
+        { href: "/food", label: "Meals and food", icon: "pot" },
       ],
     },
   ] satisfies NavGroup[],

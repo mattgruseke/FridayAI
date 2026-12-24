@@ -8,6 +8,8 @@ import api from "../api/client";
 import { siteConfig } from "@/config/site";
 import FeedbackDialog from "./FeedbackDialog";
 import { isActivePath, useNavGroups } from "@/hooks/useNavGroups";
+import Icon, { IconTile } from "./Icon";
+import HelpDialog from "./HelpDialog";
 
 type Notification = {
   id: string;
@@ -29,6 +31,7 @@ const Header = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const sidebarRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
@@ -274,8 +277,9 @@ const Header = () => {
                       aria-expanded={isOpen(group)}
                       onClick={() => toggle(group)}
                     >
-                      <span className="nav-chevron" aria-hidden />
+                      {group.icon && <IconTile name={group.icon} tone={group.tone ?? "var(--accent)"} size={15} />}
                       {group.label}
+                      <span className="nav-chevron" aria-hidden />
                     </button>
                   )}
                   {isOpen(group) &&
@@ -286,6 +290,7 @@ const Header = () => {
                         className={isActivePath(pathname, item.href) ? "mobile-nav--active" : undefined}
                         onClick={() => setMobileMenuOpen(false)}
                       >
+                        <Icon name={item.icon} size={17} />
                         {item.label}
                       </Link>
                     ))}
@@ -296,8 +301,14 @@ const Header = () => {
             <button className="mobile-menu-item" onClick={handleProfileClick}>
               Profile
             </button>
-            <button className="mobile-menu-item" onClick={handleSendFeedbackClick}>
-              Send feedback
+            <button
+              className="mobile-menu-item"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setHelpOpen(true);
+              }}
+            >
+              Help &amp; support
             </button>
             {isAdmin && (
               <>
@@ -320,6 +331,7 @@ const Header = () => {
       )}
 
       {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}
+      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
     </>
   );
 };

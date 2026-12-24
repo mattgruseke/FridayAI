@@ -1,0 +1,101 @@
+/* Help & support (components/HelpDialog.tsx). The overlay is .fb-overlay from
+   FeedbackDialog.css; the tiles are .icon-tile from Shell.css. */
+
+.help-dialog {
+  width: 100%;
+  max-width: 520px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.help-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.help-close {
+  display: flex;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.help-close:hover {
+  color: var(--text);
+}
+
+.help-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.help-row:last-child {
+  border-bottom: none;
+}
+
+.help-row:hover {
+  background: var(--hover);
+}
+
+.help-row .icon-tile {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.help-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.help-row-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.help-row-blurb {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.help-row-arrow {
+  display: flex;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.help-row:hover .help-row-arrow {
+  transform: translateX(3px);
+  color: var(--text);
+}

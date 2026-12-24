@@ -248,8 +248,10 @@
 }
 
 .mobile-nav a {
-  display: block;
-  padding: 10px 20px 10px 38px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px 10px 32px;
   color: var(--text);
   text-decoration: none;
   text-transform: capitalize;
@@ -260,9 +262,18 @@
   background: var(--hover);
 }
 
+.mobile-nav a svg {
+  flex-shrink: 0;
+  color: var(--muted-dim);
+}
+
 .mobile-nav a.mobile-nav--active {
   color: var(--accent-text);
   font-weight: 600;
+}
+
+.mobile-nav a.mobile-nav--active svg {
+  color: var(--accent-text);
 }
 
 .mobile-menu-item {
