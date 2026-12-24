@@ -226,22 +226,30 @@
   flex-direction: column;
 }
 
-.mobile-nav-label {
-  padding: 14px 20px 4px;
-  font-size: 11px;
+/* Section headings (House, Lists...) open and close their pages, like the sidebar. */
+.mobile-nav-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
 }
 
-.mobile-nav-group:first-child .mobile-nav-label {
-  padding-top: 6px;
+.mobile-nav-toggle--open .nav-chevron {
+  transform: rotate(45deg);
 }
 
 .mobile-nav a {
   display: block;
-  padding: 10px 20px;
+  padding: 10px 20px 10px 38px;
   color: var(--text);
   text-decoration: none;
   text-transform: capitalize;

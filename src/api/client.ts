@@ -712,7 +712,7 @@ export const listsAPI = {
 
 // Profile API
 export const profileAPI = {
-  update: (data: { full_name?: string }) =>
+  update: (data: { full_name?: string; task_view?: string }) =>
     fetchAPI("/profile", {
       method: "PATCH",
       body: JSON.stringify(data),
@@ -735,10 +735,29 @@ export type Household = {
   members: HouseholdMember[];
 };
 
+// An open invite for someone's partner to join their household (supabase/partner-invites.sql).
+export type PartnerInvite = {
+  code: string;
+  email: string | null;
+  name: string | null;
+  created_at: string;
+  expires_at: string;
+  signup_url: string;
+};
+
 export const householdAPI = {
   get: () => fetchAPI<Household>("/household"),
   rename: (name: string) =>
     fetchAPI<{ name: string | null }>("/household", { method: "PUT", body: JSON.stringify({ name }) }),
+  invite: {
+    get: () => fetchAPI<PartnerInvite | null>("/household/invite"),
+    create: (email: string, name: string) =>
+      fetchAPI<{ invite: PartnerInvite; emailed: boolean; emailError: string | null }>("/household/invite", {
+        method: "POST",
+        body: JSON.stringify({ email, name }),
+      }),
+    cancel: () => fetchAPI("/household/invite", { method: "DELETE" }),
+  },
 };
 
 // Notifications API
@@ -758,11 +777,12 @@ export const notificationsAPI = {
     }),
 };
 
-// Weather API — Open-Meteo forecast at the home address, or at lat/lon if given
-export type WeatherResult = Weather | { needs_location: true };
+// Weather API — Open-Meteo forecast at the home address, at lat/lon, or at a place
+// someone typed (town, ZIP or street address)
+export type WeatherResult = Weather | { needs_location: true } | { not_found: true };
 
 export const weatherAPI = {
-  get: (where?: { lat: number; lon: number }) =>
+  get: (where?: { lat: number; lon: number } | { q: string }) =>
     fetchAPI<WeatherResult>(where ? `/weather?${toQueryString(where)}` : "/weather"),
 };
 

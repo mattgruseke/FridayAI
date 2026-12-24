@@ -33,7 +33,8 @@ export const siteConfig = {
 
   // Sidebar nav (and the mobile menu) once signed in. Profile is in the account
   // menu, and Home intake is reached from Profile. The /today, /how-friday-works and
-  // /personal-intake stubs stay out of the nav until they're built.
+  // /personal-intake stubs stay out of the nav until they're built. Entertainment is
+  // put away for a later version (its page and data are kept, just not linked).
   nav: [
     {
       label: "Home",
@@ -64,7 +65,6 @@ export const siteConfig = {
       label: "Life",
       items: [
         { href: "/restaurants", label: "Restaurants" },
-        { href: "/entertainment", label: "Entertainment" },
         { href: "/food", label: "Meals and food" },
       ],
     },

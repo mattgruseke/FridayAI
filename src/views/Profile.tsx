@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
 import MembershipCard from '../components/MembershipCard';
+import PartnerCard from '../components/PartnerCard';
 import { useTheme } from '@/hooks/useTheme';
 import type { Intake } from '../api/client';
 import { formatAnswer, HOME_MANAGER_AGENT, isAnswered, TIER_A, TIER_B } from '@/config/homeManagerIntake';
@@ -98,6 +99,8 @@ const Profile = () => {
                     )}
                 </div>
             </div>
+
+            <PartnerCard />
 
             <div className="profile-card profile-card--wide">
                 <div className="profile-section-header">

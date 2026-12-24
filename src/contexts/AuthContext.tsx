@@ -17,6 +17,7 @@ export type UserProfile = {
   role?: string;
   full_name?: string;
   invite_code_used?: string;
+  task_view?: string | null; // the Tasks page's default view (supabase/partner-invites.sql)
   [key: string]: unknown;
 } | null;
 

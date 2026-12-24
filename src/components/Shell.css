@@ -21,17 +21,48 @@
 
 .nav-group {
   padding: 0 8px;
-  margin-bottom: 14px;
+  margin-bottom: 6px;
 }
 
-.nav-group-label {
-  padding: 0 12px;
-  margin-bottom: 6px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-  text-transform: uppercase;
-  color: var(--muted-dim);
+/* A section heading (House, Lists...) that opens and closes its pages. */
+.nav-group-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-group-toggle:hover {
+  background: var(--hover);
+}
+
+.nav-chevron {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.nav-group-toggle--open .nav-chevron {
+  transform: rotate(45deg);
+}
+
+.nav-group-toggle + .nav-item,
+.nav-group-toggle ~ .nav-item {
+  padding-left: 26px;
 }
 
 .nav-item {
@@ -67,12 +98,6 @@
 
 .nav-item--active .nav-dot {
   background: var(--accent);
-}
-
-.nav-divider {
-  height: 1px;
-  margin: 4px 20px 14px;
-  background: var(--border);
 }
 
 .sidebar::-webkit-scrollbar {

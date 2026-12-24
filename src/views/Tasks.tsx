@@ -30,6 +30,7 @@ import {
   STATUS_LABELS,
 } from "../config/tasks";
 import { useToast } from "../hooks/useToast";
+import { useAuth } from "../contexts/AuthContext";
 import { isWaiting } from "../config/repeat";
 import { fromDateString, today } from "../config/homeRecords";
 import { getErrorMessage } from "../lib/errors";
@@ -39,15 +40,20 @@ import "../views/HomeRecords.css";
 import "./Tasks.css";
 import { LockBadge, LockButton } from "../components/Lock";
 
+// "boxes" is the Eisenhower matrix and "board" the status board (Kanban); the ids stay
+// as they were so saved defaults keep working.
 const VIEWS = [
   { id: "list", label: "List" },
-  { id: "boxes", label: "Boxes" },
-  { id: "board", label: "Board" },
+  { id: "board", label: "Kanban" },
+  { id: "boxes", label: "Matrix" },
 ] as const;
 
 type View = (typeof VIEWS)[number]["id"];
 
+// Your default view: saved on your profile, so it follows you between phone and
+// computer, and on this device too in case the profile can't save it.
 const VIEW_KEY = "friday.tasks.view";
+const isView = (value: unknown): value is View => VIEWS.some((v) => v.id === value);
 const NO_FLAG = "none";
 
 // ─── Cards and the zones they're dropped on ────────────────────────────────
@@ -170,7 +176,9 @@ const StatusSelect = ({ item, onChange }: { item: Item; onChange: (status: ItemS
 const Tasks = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const { userProfile, refreshProfile } = useAuth();
   const [view, setView] = useState<View>("list");
+  const [defaultView, setDefaultView] = useState<View>("list");
   const [title, setTitle] = useState("");
   const [newFlag, setNewFlag] = useState<string>(NO_FLAG);
   const [lockNew, setLockNew] = useState(false);
@@ -188,9 +196,13 @@ const Tasks = () => {
   );
 
   useEffect(() => {
-    // A link to one task (#task-<id>) opens in the list, where its details are.
-    const saved = window.localStorage.getItem(VIEW_KEY);
-    if (!window.location.hash && VIEWS.some((v) => v.id === saved)) setView(saved as View);
+    // Opens on your default view. A link to one task (#task-<id>) opens in the list,
+    // where its details are.
+    const fromProfile = userProfile?.task_view;
+    const fromDevice = window.localStorage.getItem(VIEW_KEY);
+    const saved = isView(fromProfile) ? fromProfile : isView(fromDevice) ? fromDevice : "list";
+    setDefaultView(saved);
+    if (!window.location.hash) setView(saved);
 
     // With repeat copies still waiting to show up: the list shows them under Coming up.
     api.items
@@ -221,7 +233,20 @@ const Tasks = () => {
   const chooseView = (next: View) => {
     setView(next);
     setAskDate(null);
-    window.localStorage.setItem(VIEW_KEY, next);
+  };
+
+  const makeDefault = async () => {
+    const chosen = view;
+    setDefaultView(chosen);
+    window.localStorage.setItem(VIEW_KEY, chosen);
+    const label = VIEWS.find((v) => v.id === chosen)?.label;
+    try {
+      await api.profile.update({ task_view: chosen });
+      await refreshProfile();
+      showToast(`Tasks will open on ${label}.`);
+    } catch {
+      showToast(`Tasks will open on ${label} on this device.`, "info");
+    }
   };
 
   const open = useMemo(
@@ -380,18 +405,27 @@ const Tasks = () => {
         <div className="section">
           <div className="section-header">
             <span>Tasks</span>
-            <div className="view-toggle" role="group" aria-label="Task view">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  className={view === v.id ? "view-toggle--active" : undefined}
-                  aria-pressed={view === v.id}
-                  onClick={() => chooseView(v.id)}
-                >
-                  {v.label}
+            <div className="tasks-view-controls">
+              <div className="view-toggle" role="group" aria-label="Task view">
+                {VIEWS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={view === v.id ? "view-toggle--active" : undefined}
+                    aria-pressed={view === v.id}
+                    onClick={() => chooseView(v.id)}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              {view === defaultView ? (
+                <span className="tasks-default-note">Default</span>
+              ) : (
+                <button type="button" className="btn-link tasks-default-btn" onClick={makeDefault}>
+                  Make default
                 </button>
-              ))}
+              )}
             </div>
           </div>
 

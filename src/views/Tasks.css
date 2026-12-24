@@ -242,3 +242,22 @@
     padding-right: 14px;
   }
 }
+
+/* The view switch, with "Default" or "Make default" under it. */
+.tasks-view-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.tasks-default-note,
+.tasks-default-btn {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.tasks-default-note {
+  color: var(--muted-dim);
+}

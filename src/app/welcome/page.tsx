@@ -19,7 +19,7 @@ const STEPS = [
   },
   {
     title: "Sort it",
-    body: "Once a day, take a minute to sort the pile. Each item becomes a task, a goal, an idea, a note or something to watch.",
+    body: "Once a day, take a minute to sort the pile. Each item becomes a task, a goal, an idea or a note.",
   },
   {
     title: "Find it where it belongs",
@@ -38,7 +38,7 @@ const AREAS = [
   },
   {
     title: "Life",
-    body: "Meals and the groceries they need, restaurants to try, things to watch and read, and childcare schedules.",
+    body: "Meals and the groceries they need, restaurants to try, and childcare schedules.",
   },
   {
     title: "Your days",
@@ -90,7 +90,7 @@ export default function WelcomePage() {
             <h1>Your household, off your mind.</h1>
             <p className="lp-lead">
               Toss everything into your Brain Dump. Each day, sort it into the right place:
-              tasks, goals, ideas, notes, things to watch. Friday keeps it all in one calm spot, so you don&apos;t
+              tasks, goals, ideas and notes. Friday keeps it all in one calm spot, so you don&apos;t
               have to.
             </p>
             <WaitlistForm id="hero" />

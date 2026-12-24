@@ -67,4 +67,8 @@ export const findTarget = (
 export const ENTRY_KIND_ORDER: EntryKind[] = ["goal", "idea", "note"];
 
 // Fired after something changes the sidebar's counts, so it can fetch them again.
+// Sort targets left out of Brain Dump's "Sort into..." menu. Entertainment is put away
+// for a later version: its page and data are kept, it's just not offered.
+export const HIDDEN_SORT_TARGETS: SortTarget[] = ["watch"];
+
 export const COUNTS_EVENT = "friday:counts-changed";

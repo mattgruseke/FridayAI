@@ -10,10 +10,11 @@ import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
 import { COUNTS_EVENT } from "@/config/lists";
 import WeatherCard from "../components/WeatherCard";
+import WeekAhead from "../components/WeekAhead";
 
 // The Dashboard, and the signed-in landing page for now: greeting, a quick-capture
-// box that drops straight into the Brain Dump, weather, and "On your radar" — open
-// tasks, highest priority first.
+// box that drops straight into the Brain Dump, weather, the week ahead (what's on, who
+// has the kids, dinners), and "On your radar" — open tasks, highest priority first.
 
 const RADAR_LIMIT = 4;
 
@@ -98,6 +99,8 @@ const Landing = () => {
       </div>
 
       <WeatherCard />
+
+      <WeekAhead />
 
       <div className="radar-label">On your radar</div>
       {items === null ? (

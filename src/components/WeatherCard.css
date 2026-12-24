@@ -6,7 +6,7 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 16px 20px;
-  margin-bottom: 40px;
+  margin-bottom: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -56,9 +56,49 @@
   text-decoration: underline;
 }
 
+.weather-place-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .weather-days {
   display: flex;
   gap: 14px;
+}
+
+/* Choosing where the weather is for: a town, ZIP or address, or your location. */
+.weather-picker {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.weather-picker-intro {
+  margin: 0;
+  color: var(--muted);
+}
+
+.weather-picker-row {
+  display: flex;
+  gap: 8px;
+}
+
+.weather-picker-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.weather-picker-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.weather-problem {
+  margin: 0;
+  color: var(--danger);
 }
 
 .weather-day {

@@ -7,13 +7,16 @@ import api from "@/api/client";
 import { siteConfig } from "@/config/site";
 import { needsSorting, SORTING_EVENT } from "@/config/tasks";
 import { COUNTS_EVENT } from "@/config/lists";
+import { isActivePath, useNavGroups } from "@/hooks/useNavGroups";
 
 // Left-hand nav (desktop). Groups and links come from siteConfig.nav; on
-// narrow screens the header's mobile menu shows the same links.
+// narrow screens the header's mobile menu shows the same links. Each section opens
+// and closes from its heading (useNavGroups).
 const Sidebar = () => {
   const pathname = usePathname();
   const [toSort, setToSort] = useState(0);
   const [inDump, setInDump] = useState(0);
+  const { isOpen, toggle } = useNavGroups(pathname);
 
   const refresh = () => {
     api.items
@@ -44,33 +47,42 @@ const Sidebar = () => {
 
   return (
     <aside className="sidebar">
-      {siteConfig.nav.map((group, i) => (
-        <div key={group.label ?? i}>
-          {i > 0 && <div className="nav-divider" />}
-          <div className="nav-group">
-            {group.label && <div className="nav-group-label">{group.label}</div>}
-            {group.items.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-item${
-                  pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`))
-                    ? " nav-item--active"
-                    : ""
-                }`}
+      {siteConfig.nav.map((group, i) => {
+        const open = isOpen(group);
+        const hidden = open ? 0 : group.items.reduce((sum, item) => sum + countFor(item.href), 0);
+        return (
+          <div key={group.label ?? i} className="nav-group">
+            {group.label && (
+              <button
+                type="button"
+                className={`nav-group-toggle${open ? " nav-group-toggle--open" : ""}`}
+                aria-expanded={open}
+                onClick={() => toggle(group)}
               >
-                <span className="nav-dot" />
-                {item.label}
-                {countFor(item.href) > 0 && (
-                  <span className="nav-count" aria-label={`${countFor(item.href)} to sort`}>
-                    {countFor(item.href)}
-                  </span>
-                )}
-              </Link>
-            ))}
+                <span className="nav-chevron" aria-hidden />
+                {group.label}
+                {hidden > 0 && <span className="nav-count">{hidden}</span>}
+              </button>
+            )}
+            {open &&
+              group.items.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`nav-item${isActivePath(pathname, item.href) ? " nav-item--active" : ""}`}
+                >
+                  <span className="nav-dot" />
+                  {item.label}
+                  {countFor(item.href) > 0 && (
+                    <span className="nav-count" aria-label={`${countFor(item.href)} to sort`}>
+                      {countFor(item.href)}
+                    </span>
+                  )}
+                </Link>
+              ))}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </aside>
   );
 };

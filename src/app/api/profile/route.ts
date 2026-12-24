@@ -3,6 +3,10 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode, localStore } from "@/lib/local";
 
+// Keep in sync with VIEWS in src/views/Tasks.tsx and the check in
+// supabase/partner-invites.sql.
+const TASK_VIEWS = ["list", "board", "boxes"];
+
 const jsonResponse = (data: unknown, status = 200) =>
   NextResponse.json(data, { status });
 
@@ -42,7 +46,8 @@ export async function GET() {
 }
 
 // PATCH /api/profile
-// Body: { full_name?: string } — whitelist any column you let users edit
+// Body: { full_name?: string, task_view?: "list" | "board" | "boxes" } — whitelist any
+// column you let users edit
 export async function PATCH(request: Request) {
   const supabase = await createClient();
   const { user, errorResponse } = await requireUser();
@@ -52,6 +57,9 @@ export async function PATCH(request: Request) {
   const allowed: Record<string, unknown> = {};
   if (typeof payload.full_name === "string") {
     allowed.full_name = payload.full_name.trim();
+  }
+  if (TASK_VIEWS.includes(payload.task_view)) {
+    allowed.task_view = payload.task_view;
   }
 
   if (Object.keys(allowed).length === 0) {

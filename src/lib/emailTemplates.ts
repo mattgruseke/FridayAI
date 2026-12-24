@@ -80,6 +80,30 @@ export function inviteEmail(name: string | null, code: string, signupUrl: string
   };
 }
 
+// To someone's partner, invited from Profile to share their household.
+export function partnerInviteEmail(
+  inviter: string,
+  householdName: string | null,
+  name: string | null,
+  signupUrl: string
+) {
+  const first = escape(firstName(name));
+  const from = escape(inviter);
+  const household = householdName ? ` (${escape(householdName)})` : "";
+  return {
+    subject: `${inviter} invited you to your household on Friday`,
+    html: layout(
+      `Hi ${first},`,
+      p(`${from} invited you to join your household on Friday${household}: one place for your week, who has the kids, what's for dinner, the house and everything in between.`) +
+        p("You'll see and edit everything you share. Anything either of you locks stays private.") +
+        button(signupUrl, "Join the household") +
+        p("The link works once and is good for 14 days."),
+      `If the button doesn't work, go to <a href="${escape(signupUrl)}" style="color:#7A5A1E;word-break:break-all;">${escape(signupUrl)}</a>. Questions? Just reply.`
+    ),
+    text: `Hi ${firstName(name)},\n\n${inviter} invited you to join your household on Friday${householdName ? ` (${householdName})` : ""}. You'll see and edit everything you share; anything either of you locks stays private.\n\nJoin here (works once, good for 14 days):\n${signupUrl}\n\nQuestions? Just reply.`,
+  };
+}
+
 // To you, each time someone sends feedback from the app. Replying goes to them.
 export function feedbackAdminNotice(
   entry: { kind: string; kindLabel: string; message: string; page: string | null; from: string },

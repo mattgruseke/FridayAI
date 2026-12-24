@@ -207,3 +207,40 @@ body.dark-mode .profile-name-input {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Your partner card (src/components/PartnerCard.tsx) */
+.partner-text {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.partner-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.partner-fields .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.partner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.partner-message {
+  margin: 10px 0;
+  font-size: 13px;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.partner-message--problem {
+  color: var(--danger);
+}

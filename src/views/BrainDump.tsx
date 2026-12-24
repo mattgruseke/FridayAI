@@ -6,7 +6,7 @@ import api, { SORT_TARGETS } from "../api/client";
 import type { DumpItem, DumpItemInput, Entry, Item, SortTarget, WatchItem } from "../api/client";
 import LinkPanel from "../components/LinkPanel";
 import { LockBadge, LockButton, useCanLock } from "../components/Lock";
-import { COUNTS_EVENT, findTarget, LIST_INFO } from "../config/lists";
+import { COUNTS_EVENT, findTarget, HIDDEN_SORT_TARGETS, LIST_INFO } from "../config/lists";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
@@ -308,7 +308,7 @@ const BrainDump = () => {
                       }}
                     >
                       <option value="">{sorting === item.id ? "Sorting..." : "Sort into..."}</option>
-                      {SORT_TARGETS.map((target) => (
+                      {SORT_TARGETS.filter((target) => !HIDDEN_SORT_TARGETS.includes(target)).map((target) => (
                         <option key={target} value={target}>
                           {LIST_INFO[target].title}
                         </option>

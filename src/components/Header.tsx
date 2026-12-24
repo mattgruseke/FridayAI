@@ -7,6 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import api from "../api/client";
 import { siteConfig } from "@/config/site";
 import FeedbackDialog from "./FeedbackDialog";
+import { isActivePath, useNavGroups } from "@/hooks/useNavGroups";
 
 type Notification = {
   id: string;
@@ -22,6 +23,7 @@ const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const { isOpen, toggle } = useNavGroups(pathname);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -265,17 +267,28 @@ const Header = () => {
             <nav className="mobile-nav">
               {siteConfig.nav.map((group, i) => (
                 <div key={group.label ?? i} className="mobile-nav-group">
-                  {group.label && <div className="mobile-nav-label">{group.label}</div>}
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={pathname === item.href ? "mobile-nav--active" : undefined}
-                      onClick={() => setMobileMenuOpen(false)}
+                  {group.label && (
+                    <button
+                      type="button"
+                      className={`mobile-nav-toggle${isOpen(group) ? " mobile-nav-toggle--open" : ""}`}
+                      aria-expanded={isOpen(group)}
+                      onClick={() => toggle(group)}
                     >
-                      {item.label}
-                    </Link>
-                  ))}
+                      <span className="nav-chevron" aria-hidden />
+                      {group.label}
+                    </button>
+                  )}
+                  {isOpen(group) &&
+                    group.items.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={isActivePath(pathname, item.href) ? "mobile-nav--active" : undefined}
+                        onClick={() => setMobileMenuOpen(false)}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
                 </div>
               ))}
             </nav>

@@ -11,7 +11,9 @@ export type WeatherDay = {
 };
 
 export type Weather = {
-  place: string | null; // e.g. "Darien, CT"; null for "where you are"
+  place: string | null; // e.g. "Darien, CT"; null when the spot has no name we can find
+  lat: number;
+  lon: number;
   temperature: number;
   feels_like: number;
   code: number;

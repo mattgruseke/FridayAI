@@ -1,0 +1,116 @@
+/* ── The week ahead on the Dashboard (see src/components/WeekAhead.tsx) ── */
+.week-ahead {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.week-card {
+  padding: 14px 20px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.week-muted {
+  margin-bottom: 40px;
+  padding: 16px 20px;
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.week-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.week-more {
+  font-size: 12.5px;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.week-more:hover {
+  text-decoration: underline;
+}
+
+.week-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.week-head + .week-row {
+  border-top: none;
+}
+
+.week-row--link:hover .week-text,
+.week-row--link:hover .week-empty {
+  color: var(--accent-text);
+}
+
+.week-day {
+  color: var(--muted);
+}
+
+.week-row--today .week-day {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.week-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-width: 0;
+}
+
+.week-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.week-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.week-time {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.week-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.week-empty {
+  color: var(--muted-dim);
+}
+
+/* A stretch nobody's covering: noticeable, not alarming. */
+.week-gap {
+  color: #b7791f;
+}
