@@ -90,7 +90,7 @@ export default function WelcomePage() {
             <h1>Your household, off your mind.</h1>
             <p className="lp-lead">
               Toss everything into your Brain Dump. Each day, sort it into the right place:
-              tasks, home, meals, plans. Friday keeps it all in one calm spot, so you don&apos;t
+              tasks, goals, ideas, notes, things to watch. Friday keeps it all in one calm spot, so you don&apos;t
               have to.
             </p>
             <WaitlistForm id="hero" />

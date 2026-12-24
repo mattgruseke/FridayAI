@@ -18,6 +18,12 @@ export const metadata = {
     siteName: siteConfig.name,
     type: "website",
   },
+  // Home-screen app on iPhone: opens full screen with its own name.
+  appleWebApp: {
+    capable: true,
+    title: siteConfig.name,
+    statusBarStyle: "black" as const,
+  },
   twitter: {
     card: "summary_large_image",
     title: siteConfig.shareTitle,

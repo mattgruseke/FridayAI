@@ -31,7 +31,9 @@ export const siteConfig = {
   // Signup requires a code from the `invite_codes` table when true.
   inviteOnly: true,
 
-  // Sidebar nav (and the mobile menu) once signed in.
+  // Sidebar nav (and the mobile menu) once signed in. Profile is in the account
+  // menu, and Home intake is reached from Profile. The /today, /how-friday-works and
+  // /personal-intake stubs stay out of the nav until they're built.
   nav: [
     {
       label: "Home",
@@ -39,7 +41,6 @@ export const siteConfig = {
         { href: "/", label: "Dashboard" },
         { href: "/brain-dump", label: "Brain Dump" },
         { href: "/calendar", label: "Calendar" },
-        { href: "/today", label: "Today" },
       ],
     },
     {
@@ -65,15 +66,6 @@ export const siteConfig = {
         { href: "/restaurants", label: "Restaurants" },
         { href: "/entertainment", label: "Entertainment" },
         { href: "/food", label: "Meals and food" },
-      ],
-    },
-    {
-      label: "Overview",
-      items: [
-        { href: "/how-friday-works", label: "How Friday works" },
-        { href: "/intake", label: "Home intake" },
-        { href: "/personal-intake", label: "Personal intake" },
-        { href: "/profile", label: "Profile" },
       ],
     },
   ] satisfies NavGroup[],

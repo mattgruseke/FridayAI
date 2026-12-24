@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
 import MembershipCard from '../components/MembershipCard';
+import { useTheme } from '@/hooks/useTheme';
 import type { Intake } from '../api/client';
 import { formatAnswer, HOME_MANAGER_AGENT, isAnswered, TIER_A, TIER_B } from '@/config/homeManagerIntake';
 import type { Question } from '@/config/homeManagerIntake';
@@ -15,6 +16,7 @@ const Profile = () => {
     const [nameInput, setNameInput] = useState(fullName);
     const [nameSaving, setNameSaving] = useState(false);
     const [homeIntake, setHomeIntake] = useState<Intake | null | undefined>(undefined);
+    const { darkMode, setDarkMode, accent, setAccent, accents } = useTheme();
 
     useEffect(() => {
         api.intake.get(HOME_MANAGER_AGENT).then(setHomeIntake).catch(() => setHomeIntake(null));
@@ -147,6 +149,45 @@ const Profile = () => {
                         </p>
                     </div>
                 )}
+            </div>
+            <div className="profile-card profile-card--wide">
+                <div className="profile-section-header">
+                    <h2 className="profile-section-title">Appearance</h2>
+                </div>
+                <div className="profile-info">
+                    <div className="profile-row">
+                        <span className="profile-label">Dark mode</span>
+                        <span className="profile-value">
+                            <button
+                                type="button"
+                                className={`theme-toggle ${darkMode ? 'theme-toggle--on' : ''}`}
+                                onClick={() => setDarkMode(!darkMode)}
+                                role="switch"
+                                aria-checked={darkMode}
+                                aria-label="Dark mode"
+                            >
+                                <span className="theme-toggle__thumb" />
+                            </button>
+                        </span>
+                    </div>
+                    <div className="profile-row">
+                        <span className="profile-label">Accent color</span>
+                        <span className="profile-value profile-swatches">
+                            {accents.map((theme) => (
+                                <button
+                                    key={theme.id}
+                                    type="button"
+                                    className={`color-swatch ${accent === theme.id ? 'color-swatch--active' : ''}`}
+                                    style={{ background: theme.hex }}
+                                    onClick={() => setAccent(theme.id)}
+                                    title={theme.label}
+                                    aria-label={theme.label}
+                                    aria-pressed={accent === theme.id}
+                                />
+                            ))}
+                        </span>
+                    </div>
+                </div>
             </div>
         </div>
     );

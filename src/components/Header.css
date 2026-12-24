@@ -226,9 +226,22 @@
   flex-direction: column;
 }
 
+.mobile-nav-label {
+  padding: 14px 20px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mobile-nav-group:first-child .mobile-nav-label {
+  padding-top: 6px;
+}
+
 .mobile-nav a {
   display: block;
-  padding: 12px 20px;
+  padding: 10px 20px;
   color: var(--text);
   text-decoration: none;
   text-transform: capitalize;
@@ -433,6 +446,23 @@ body.dark-mode .color-swatch--active {
   position: relative;
   display: flex;
   align-items: center;
+}
+
+.capture-btn {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--accent);
+  text-decoration: none;
+}
+
+.capture-btn:hover {
+  background: var(--accent-hover);
 }
 
 .notif-btn {

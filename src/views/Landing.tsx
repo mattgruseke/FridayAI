@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import api from "../api/client";
 import type { Item } from "../api/client";
 import { useToast } from "../hooks/useToast";
+import { getErrorMessage } from "@/lib/errors";
+import { COUNTS_EVENT } from "@/config/lists";
 import WeatherCard from "../components/WeatherCard";
 
-// The Dashboard, and the signed-in landing page for now: greeting, ask bar, and
-// "On your radar" — open tasks, highest priority first.
+// The Dashboard, and the signed-in landing page for now: greeting, a quick-capture
+// box that drops straight into the Brain Dump, weather, and "On your radar" — open
+// tasks, highest priority first.
 
 const RADAR_LIMIT = 4;
 
@@ -20,8 +23,8 @@ const greetingFor = (hour: number) =>
 const Landing = () => {
   const { user, fullName } = useAuth();
   const [items, setItems] = useState<Item[] | null>(null);
-  const [question, setQuestion] = useState("");
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
   const { showToast, toastElement } = useToast();
 
   useEffect(() => {
@@ -35,15 +38,27 @@ const Landing = () => {
   const open = (items ?? []).filter((i) => !i.done);
   const radar = open.slice(0, RADAR_LIMIT);
 
-  const handleAsk = (e: FormEvent<HTMLFormElement>) => {
+  const handleCapture = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!question.trim()) return;
-    showToast("Friday can't answer questions yet — coming soon.", "info");
-  };
-
-  const prefill = (text: string) => {
-    setQuestion(text);
-    inputRef.current?.focus();
+    if (!text.trim() || saving) return;
+    setSaving(true);
+    try {
+      await api.lists.dump.create({
+        text: text.trim(),
+        state: "open",
+        sorted_as: null,
+        sorted_id: null,
+        sorted_at: null,
+        is_private: false,
+      });
+      setText("");
+      window.dispatchEvent(new Event(COUNTS_EVENT));
+      showToast("Saved to your Brain Dump.", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -51,35 +66,34 @@ const Landing = () => {
       <h1 className="greeting">
         {greetingFor(new Date().getHours())}, {name}.
       </h1>
-      <p className="greeting-sub">Here&apos;s what&apos;s on deck for today. (Now built on a Mac!)</p>
+      <p className="greeting-sub">Here&apos;s what&apos;s on deck for today.</p>
 
-      <form className="ask-bar" onSubmit={handleAsk}>
+      <form className="ask-bar" onSubmit={handleCapture}>
         <input
-          ref={inputRef}
           type="text"
-          placeholder="What do you need?"
-          aria-label="Ask Friday"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Jot something down…"
+          aria-label="Add to the Brain Dump"
+          maxLength={5000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
         />
-        <button type="submit" className="ask-btn" aria-label="Ask">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="9" y="2" width="6" height="12" rx="3" />
-            <path d="M5 10v1a7 7 0 0 0 14 0v-1" />
-            <line x1="12" y1="18" x2="12" y2="22" />
+        <button type="submit" className="ask-btn" aria-label="Save to Brain Dump" disabled={saving || !text.trim()}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
         </button>
       </form>
 
       <div className="chip-row">
-        <Link href="/today" className="chip">
-          Show me today
+        <Link href="/calendar" className="chip">
+          This week&apos;s plan
         </Link>
-        <button type="button" className="chip" onClick={() => prefill("Help me plan ")}>
-          Help me plan
-        </button>
-        <Link href="/intake" className="chip">
-          Teach you something
+        <Link href="/brain-dump" className="chip">
+          Sort my Brain Dump
+        </Link>
+        <Link href="/food" className="chip">
+          What&apos;s for dinner
         </Link>
       </div>
 
@@ -91,7 +105,7 @@ const Landing = () => {
       ) : radar.length === 0 ? (
         <p className="radar-empty">
           Nothing on your radar yet.{" "}
-          <Link href="/intake">Start with the home intake →</Link>
+          <Link href="/tasks">Add a task →</Link>
         </p>
       ) : (
         <div className="feed">

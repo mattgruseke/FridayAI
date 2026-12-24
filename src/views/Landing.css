@@ -65,8 +65,13 @@
   cursor: pointer;
 }
 
-.ask-btn:hover {
+.ask-btn:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+.ask-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .chip-row {

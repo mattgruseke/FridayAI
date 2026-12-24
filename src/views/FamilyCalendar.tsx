@@ -9,16 +9,17 @@ import "../components/Calendar.css";
 import "./FamilyCalendar.css";
 
 const VIEWS = [
-  { id: "events", label: "Events" },
-  { id: "childcare", label: "Childcare" },
   { id: "plan", label: "Weekly plan" },
+  { id: "childcare", label: "Childcare" },
+  { id: "events", label: "Events" },
 ] as const;
 
 type View = (typeof VIEWS)[number]["id"];
 
-// The family calendar: important events, who's looking after the kid, and the plan for the week.
+// The family calendar: the plan for the week (the default: when you're home, dinner,
+// who has the kids), childcare, and important events.
 const FamilyCalendar = () => {
-  const [view, setView] = useState<View>("events");
+  const [view, setView] = useState<View>("plan");
   // The day to open when the weekly plan sends you to Childcare.
   const [childcareDate, setChildcareDate] = useState<string>();
   // The week to open when another page links to the weekly plan.
@@ -26,7 +27,12 @@ const FamilyCalendar = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("view") !== "plan") return;
+    const requested = params.get("view");
+    if (requested === "events" || requested === "childcare") {
+      setView(requested);
+      return;
+    }
+    if (requested !== "plan") return;
     const week = params.get("week");
     if (week && /^\d{4}-\d{2}-\d{2}$/.test(week)) setPlanWeek(week);
     setView("plan");

@@ -295,3 +295,13 @@ code {
 .toast-info {
   background: var(--accent);
 }
+
+/* iOS Safari zooms the page when you tap a field whose text is under 16px. On
+   phones, every text field gets 16px so tapping one never zooms. */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
