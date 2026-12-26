@@ -508,7 +508,7 @@ const Tasks = () => {
                   {BOXES.map((b) => {
                     const cards = open.filter((i) => boxFor(i) === b.id);
                     return (
-                      <DropZone key={b.id} id={`box:${b.id}`} title={b.label} hint={b.hint} count={cards.length} empty="Nothing here">
+                      <DropZone key={b.id} id={`box:${b.id}`} className={`task-zone--toned task-tone--${b.id}`} title={b.label} hint={b.hint} count={cards.length} empty="Nothing here">
                         {cards.map(boxCard)}
                       </DropZone>
                     );
@@ -536,7 +536,7 @@ const Tasks = () => {
                   {STATUS_COLUMNS.map((c) => {
                     const cards = open.filter((i) => i.status === c.id);
                     return (
-                      <DropZone key={c.id} id={`status:${c.id}`} title={c.label} hint={c.hint} count={cards.length} empty="Nothing here">
+                      <DropZone key={c.id} id={`status:${c.id}`} className={`task-zone--toned task-tone--${c.id}`} title={c.label} hint={c.hint} count={cards.length} empty="Nothing here">
                         {cards.map((item) => (
                           <TaskCard key={item.id} item={item} onToggle={toggleDone} onOpen={openInList}>
                             <StatusSelect item={item} onChange={(next) => moveToStatus(item, next)} />

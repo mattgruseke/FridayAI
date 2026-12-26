@@ -59,7 +59,44 @@
   transition: border-color 0.12s, background 0.12s;
 }
 
-.task-zone--over {
+/* Each column and box has its own color, matching the List's status pills
+   (components/TaskList.css): a colored top edge, a light tint and a colored title. */
+.task-zone--toned {
+  border-top: 3px solid var(--zone-color);
+  background: color-mix(in srgb, var(--zone-color) 7%, var(--surface-2));
+}
+
+.task-zone--toned .task-zone-title {
+  color: var(--zone-color);
+}
+
+.task-tone--needs_research,
+.task-tone--urgent_important {
+  --zone-color: var(--danger);
+}
+
+.task-tone--not_started,
+.task-tone--backlog {
+  --zone-color: var(--muted);
+}
+
+.task-tone--in_progress,
+.task-tone--important {
+  --zone-color: var(--accent-text);
+}
+
+.task-tone--scheduled,
+.task-tone--urgent {
+  --zone-color: #3B6AA8;
+}
+
+body.dark-mode .task-tone--scheduled,
+body.dark-mode .task-tone--urgent {
+  --zone-color: #8DB4E8;
+}
+
+.task-zone--over,
+.task-zone--toned.task-zone--over {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
