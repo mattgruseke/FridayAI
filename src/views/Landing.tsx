@@ -14,6 +14,7 @@ import { ChildcareCard, ComingUpCard, DinnersCard, useWeekData } from "../compon
 import { BrainDumpCard, GoalsCard, TasksCard, UpkeepCard } from "../components/DashboardCards";
 import CustomizeDashboard from "../components/CustomizeDashboard";
 import PageGuide from "../components/PageGuide";
+import { useHasMounted } from "../hooks/useHasMounted";
 
 // The Dashboard, and the signed-in landing page: greeting, a quick-capture box that
 // drops straight into the Brain Dump, then the widgets each person picked, in their
@@ -26,6 +27,7 @@ const WEEK_WIDGETS: WidgetId[] = ["coming_up", "childcare", "dinners"];
 
 const Landing = () => {
   const { user, fullName } = useAuth();
+  const mounted = useHasMounted();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [customizing, setCustomizing] = useState(false);
@@ -74,9 +76,8 @@ const Landing = () => {
 
   return (
     <div className="landing">
-      <h1 className="greeting">
-        {greetingFor(new Date().getHours())}, {name}.
-      </h1>
+      {/* The browser's hour, not the server's (which runs on UTC). */}
+      <h1 className="greeting">{mounted ? `${greetingFor(new Date().getHours())}, ${name}.` : "\u00a0"}</h1>
       <p className="greeting-sub">Here&apos;s what&apos;s on deck for today.</p>
       <PageGuide id="dashboard" flush />
 

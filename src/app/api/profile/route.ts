@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isLocalMode, localStore } from "@/lib/local";
 import { normalizeLayout } from "@/config/dashboard";
+import { parseAppearance } from "@/lib/theme";
 
 // Keep in sync with VIEWS in src/views/Tasks.tsx and the check in
 // supabase/partner-invites.sql.
@@ -47,7 +48,7 @@ export async function GET() {
 }
 
 // PATCH /api/profile
-// Body: { full_name?: string, task_view?: "list" | "board" | "boxes" } — whitelist any
+// Body: { full_name?, task_view?: "list" | "board" | "boxes", dashboard?, appearance?: { dark, accent } } — whitelist any
 // column you let users edit
 export async function PATCH(request: Request) {
   const supabase = await createClient();
@@ -66,6 +67,9 @@ export async function PATCH(request: Request) {
     // Only known widgets are kept (normalizeLayout), so nothing else can be stored.
     allowed.dashboard = normalizeLayout(payload.dashboard);
   }
+  // Dark mode and accent (supabase/appearance.sql); only a known accent is kept.
+  const appearance = parseAppearance(payload.appearance);
+  if (appearance) allowed.appearance = appearance;
 
   if (Object.keys(allowed).length === 0) {
     return jsonResponse({ message: "No valid fields to update" }, 400);

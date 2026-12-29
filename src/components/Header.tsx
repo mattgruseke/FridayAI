@@ -8,6 +8,7 @@ import api from "../api/client";
 import { siteConfig } from "@/config/site";
 import FeedbackDialog from "./FeedbackDialog";
 import { isActivePath, useNavGroups } from "@/hooks/useNavGroups";
+import { useHasMounted } from "@/hooks/useHasMounted";
 import Icon, { IconTile } from "./Icon";
 import HelpDialog from "./HelpDialog";
 
@@ -25,6 +26,7 @@ const Header = () => {
   const { user, signOut, isAdmin } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const mounted = useHasMounted();
   const { isOpen, toggle } = useNavGroups(pathname);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -117,12 +119,14 @@ const Header = () => {
 
           <div className="spacer"></div>
 
+          {/* The browser's date, not the server's (which runs on UTC). */}
           <span className="top-date desktop-only">
-            {new Date().toLocaleDateString(undefined, {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            })}
+            {mounted &&
+              new Date().toLocaleDateString(undefined, {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              })}
           </span>
 
           {/* Quick capture: straight to the Brain Dump box */}

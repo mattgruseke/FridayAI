@@ -17,7 +17,7 @@ const Profile = () => {
     const [nameInput, setNameInput] = useState(fullName);
     const [nameSaving, setNameSaving] = useState(false);
     const [homeIntake, setHomeIntake] = useState<Intake | null | undefined>(undefined);
-    const { darkMode, setDarkMode, accent, setAccent, accents } = useTheme();
+    const { darkMode, setDarkMode, accent, setAccent, accents, saveFailed } = useTheme();
 
     useEffect(() => {
         api.intake.get(HOME_MANAGER_AGENT).then(setHomeIntake).catch(() => setHomeIntake(null));
@@ -190,6 +190,11 @@ const Profile = () => {
                             ))}
                         </span>
                     </div>
+                    <p className="profile-footnote">
+                        {saveFailed
+                            ? "Couldn't save this to your account, so it only applies on this device for now."
+                            : "Saved to your account: every page and every device you sign in on uses it."}
+                    </p>
                 </div>
             </div>
         </div>

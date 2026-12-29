@@ -73,7 +73,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript(userProfile?.appearance) }} />
         <Providers initialUser={user} initialProfile={userProfile}>
           {children}
         </Providers>

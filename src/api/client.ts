@@ -713,7 +713,12 @@ export const listsAPI = {
 
 // Profile API
 export const profileAPI = {
-  update: (data: { full_name?: string; task_view?: string; dashboard?: DashboardLayout }) =>
+  update: (data: {
+    full_name?: string;
+    task_view?: string;
+    dashboard?: DashboardLayout;
+    appearance?: { dark: boolean; accent: string };
+  }) =>
     fetchAPI("/profile", {
       method: "PATCH",
       body: JSON.stringify(data),
