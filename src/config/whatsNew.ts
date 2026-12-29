@@ -10,6 +10,7 @@ export const WHATS_NEW: Release[] = [
       { title: "Every page explains itself", body: "A short note at the top of each page says what it's for and how to use it. Close it with ✕, and bring it back with \"What's this page for?\"" },
       { title: "Food has its own section", body: "Restaurants and Meals now live under Food in the sidebar." },
       { title: "See what's coming", body: "Help & support → Roadmap lists what we're building next. Tell us what you'd move up." },
+      { title: "A calmer Tasks page", body: "Each task is two lines now: tap the colored status pill to change it, or tap the name for details, status buttons and Delete (with Undo). The filter and \"Open Tasks on this view\" moved into one toolbar row." },
       { title: "Dark mode stays put", body: "It no longer flips to light between pages, and your dark mode and accent color are saved to your account, so every device matches." },
       { title: "Your names in the weekly plan", body: "Setting up the Weekly plan starts with your first names from Profile, and Childcare suggests them too." },
     ],

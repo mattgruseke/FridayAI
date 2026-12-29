@@ -39,11 +39,12 @@ import LinkPanel from "./LinkPanel";
 import RepeatField from "./RepeatField";
 import { describeRepeat, isWaiting, ruleOf } from "../config/repeat";
 import type { ItemUpdateResult, RepeatInput } from "../api/client";
+import type { ToastAction } from "../hooks/useToast";
 import "./TaskList.css";
 
 const STATUSES = Object.keys(STATUS_LABELS) as ItemStatus[];
 
-type StatusFilter = ItemStatus | "all";
+export type StatusFilter = ItemStatus | "all";
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -56,6 +57,10 @@ const liveIndex = (index: number, activeIndex: number, overIndex: number) => {
   if (overIndex <= index && index < activeIndex) return index + 1;
   return index;
 };
+
+// "Dec 21, 2026", for when a task was added (shown inside the opened task).
+const formatAdded = (createdAt: string) =>
+  new Date(createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 const completedTime = (item: Item) =>
   item.completed_at ? new Date(item.completed_at).getTime() : 0;
@@ -186,6 +191,85 @@ const FlagChip = ({ item, onFlag }: { item: Item; onFlag: RowActions["onFlag"] }
   );
 };
 
+// Where an open task stands, as one colored pill under its name. Like the flag, a
+// native picker sits invisibly over it, so a tap opens the phone's own list.
+// Scheduled needs a date to reach the calendar, so picking it without one opens the task.
+const StatusChip = ({
+  item,
+  onStatus,
+  onExpand,
+}: {
+  item: Item;
+  onStatus: RowActions["onStatus"];
+  onExpand: RowActions["onExpand"];
+}) => (
+  // Inside the clickable line under the name: a tap here changes the status, not opens the task.
+  <span className="task-due-wrap" onClick={(e) => e.stopPropagation()}>
+    <span className={`task-status task-status-chip task-status--${item.status}`} aria-hidden="true">
+      {STATUS_LABELS[item.status]}
+      <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="m2 3.5 3 3 3-3" />
+      </svg>
+    </span>
+    <select
+      className="task-due-input"
+      aria-label={`Status: ${STATUS_LABELS[item.status]}. Change the status of ${item.title}`}
+      value={item.status}
+      onChange={(e) => {
+        const next = e.target.value as ItemStatus;
+        onStatus(item, next);
+        if (next === "scheduled" && !item.scheduled_on) onExpand(item.id);
+      }}
+    >
+      {STATUSES.map((status) => (
+        <option key={status} value={status}>
+          {STATUS_LABELS[status]}
+        </option>
+      ))}
+    </select>
+  </span>
+);
+
+// All the statuses as buttons, plus Done, inside an opened task.
+const StatusButtons = ({
+  item,
+  onStatus,
+  onToggle,
+}: {
+  item: Item;
+  onStatus: RowActions["onStatus"];
+  onToggle: RowActions["onToggle"];
+}) => (
+  <div className="task-statuses" role="group" aria-label={`Status of ${item.title}`}>
+    {STATUSES.map((status) => {
+      const active = !item.done && item.status === status;
+      return (
+        <button
+          key={status}
+          type="button"
+          className={`task-status task-status--${status}`}
+          aria-pressed={active}
+          onClick={() => {
+            if (!active) onStatus(item, status);
+          }}
+        >
+          {STATUS_LABELS[status]}
+        </button>
+      );
+    })}
+    <button
+      type="button"
+      className="task-status task-status--done"
+      aria-pressed={item.done}
+      onClick={() => {
+        if (!item.done) onToggle(item);
+      }}
+    >
+      Done
+    </button>
+  </div>
+);
+
 type RowActions = {
   onToggle: (item: Item) => void;
   onStatus: (item: Item, status: ItemStatus) => void;
@@ -275,6 +359,9 @@ const TaskDetails = ({
   onSchedule,
   onProvider,
   onRepeat,
+  onStatus,
+  onToggle,
+  onDelete,
   providers,
   onClose,
 }: {
@@ -283,6 +370,9 @@ const TaskDetails = ({
   onSchedule: RowActions["onSchedule"];
   onProvider: RowActions["onProvider"];
   onRepeat: RowActions["onRepeat"];
+  onStatus: RowActions["onStatus"];
+  onToggle: RowActions["onToggle"];
+  onDelete: RowActions["onDelete"];
   providers: ServiceProvider[];
   onClose: () => void;
 }) => {
@@ -320,6 +410,7 @@ const TaskDetails = ({
 
   return (
     <div className="task-details">
+      <StatusButtons item={item} onStatus={onStatus} onToggle={onToggle} />
       <label className="task-field">
         <span className="task-field-label">Task name</span>
         <input
@@ -381,9 +472,15 @@ const TaskDetails = ({
         <LockButton withLabel locked={!!item.is_private} onToggle={() => onEdit(item, { is_private: !item.is_private })} />
       )}
       <LinkPanel type="task" id={item.id} />
-      <button type="button" className="btn-link" onClick={onClose}>
-        close
-      </button>
+      <div className="item-meta">Added {formatAdded(item.created_at)}</div>
+      <div className="task-details-actions">
+        <button type="button" className="btn btn-danger-outline" onClick={() => onDelete(item)}>
+          Delete
+        </button>
+        <button type="button" className="btn-link" onClick={onClose}>
+          close
+        </button>
+      </div>
     </div>
   );
 };
@@ -449,58 +546,40 @@ const RowBody = ({
         <FlagChip item={item} onFlag={onFlag} />
       </div>
       {/* Clicking the line under the name opens the task too; the name is the keyboard way in. */}
-      <div className="item-meta task-meta" onClick={() => onExpand(expandedId === item.id ? null : item.id)}>
-        {meta}
-        {item.repeat_unit && !item.done && (
-          <span className="task-repeat-tag" title="Repeats">
-            {" "}
-            · ↻ {describeRepeat(ruleOf(item)!)}
-          </span>
-        )}
-        {item.scheduled_on && (
-          <span className="task-when"> · Scheduled {formatScheduled(item.scheduled_on, item.scheduled_time)}</span>
-        )}
-        {assigned && (
-          <span className="task-who">
-            {" "}
-            · {assigned.name}
-            {assigned.phone && ` ${assigned.phone}`}
-          </span>
-        )}
-      </div>
-    </div>
-    <button className="btn-link btn-link--danger" onClick={() => onDelete(item)}>
-      delete
-    </button>
-    <div className="task-statuses" role="group" aria-label={`Status of ${item.title}`}>
-      {STATUSES.map((status) => {
-        const active = !item.done && item.status === status;
+      {(() => {
+        const parts = [
+          meta && <span key="meta">{meta}</span>,
+          item.repeat_unit && !item.done && (
+            <span key="repeat" className="task-repeat-tag" title="Repeats">
+              ↻ {describeRepeat(ruleOf(item)!)}
+            </span>
+          ),
+          item.scheduled_on && (
+            <span key="when" className="task-when">
+              Scheduled {formatScheduled(item.scheduled_on, item.scheduled_time)}
+            </span>
+          ),
+          assigned && (
+            <span key="who" className="task-who">
+              {assigned.name}
+              {assigned.phone && ` ${assigned.phone}`}
+            </span>
+          ),
+        ].filter(Boolean);
+        const chip = !item.done && <StatusChip item={item} onStatus={onStatus} onExpand={onExpand} />;
+        if (!chip && parts.length === 0) return null;
         return (
-          <button
-            key={status}
-            type="button"
-            className={`task-status task-status--${status}`}
-            aria-pressed={active}
-            onClick={() => {
-              if (!active) onStatus(item, status);
-              // Scheduled needs a date to reach the calendar, so ask for one.
-              if (status === "scheduled" && !item.scheduled_on) onExpand(item.id);
-            }}
-          >
-            {STATUS_LABELS[status]}
-          </button>
+          <div className="item-meta task-meta" onClick={() => onExpand(expandedId === item.id ? null : item.id)}>
+            {chip}
+            {parts.map((part, i) => (
+              <span key={i}>
+                {(i > 0 || chip) && " · "}
+                {part}
+              </span>
+            ))}
+          </div>
         );
-      })}
-      <button
-        type="button"
-        className="task-status task-status--done"
-        aria-pressed={item.done}
-        onClick={() => {
-          if (!item.done) onToggle(item);
-        }}
-      >
-        Done
-      </button>
+      })()}
     </div>
     {expandedId === item.id && (
       <TaskDetails
@@ -509,6 +588,9 @@ const RowBody = ({
         onSchedule={onSchedule}
         onProvider={onProvider}
         onRepeat={onRepeat}
+        onStatus={onStatus}
+        onToggle={onToggle}
+        onDelete={onDelete}
         providers={providers}
         onClose={() => onExpand(null)}
       />
@@ -569,7 +651,7 @@ const OpenRow = ({
       </span>
       <RowBody
         item={item}
-        meta={new Date(item.created_at).toLocaleDateString()}
+        meta=""
         {...actions}
       />
     </div>
@@ -579,17 +661,19 @@ const OpenRow = ({
 type TaskListProps = {
   items: Item[];
   setItems: Dispatch<SetStateAction<Item[]>>;
-  showToast: (message: string, type?: "success" | "error" | "info") => void;
+  showToast: (message: string, type?: "success" | "error" | "info", action?: ToastAction) => void;
   emptyHint: string; // shown when there are no items at all
+  // Which statuses show; the picker is in the Tasks page's toolbar.
+  filter: StatusFilter;
+  onFilter: (filter: StatusFilter) => void;
 };
 
 // Open items, in priority order and drag-to-reorder, above a collapsible list
 // of finished ones. One list: flags and due dates mark what matters, not sections.
-const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
+const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: TaskListProps) => {
   const [showFinished, setShowFinished] = useState(false);
   const [showComingUp, setShowComingUp] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<StatusFilter>("all");
   const [providers, setProviders] = useState<ServiceProvider[]>([]);
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -603,7 +687,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
       const target = window.location.hash.match(/^#task-(.+)$/)?.[1];
       const item = target ? items.find((i) => i.id === target) : undefined;
       if (!item) return;
-      setFilter("all");
+      onFilter("all");
       setExpandedId(item.id);
       if (item.done) setShowFinished(true);
       if (isWaiting(item, today())) setShowComingUp(true);
@@ -642,15 +726,9 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
   // A new task might not match the filter, which would look like it never saved.
   const itemCount = useRef(items.length);
   useEffect(() => {
-    if (items.length > itemCount.current) setFilter("all");
+    if (items.length > itemCount.current) onFilter("all");
     itemCount.current = items.length;
   }, [items.length]);
-
-  // Pressing the active filter again turns it off.
-  const handleFilter = (next: StatusFilter) => {
-    setFilter(next === filter ? "all" : next);
-    setExpandedId(null);
-  };
 
   // Saves `changes` optimistically. Only those fields are touched afterwards, so
   // saves that overlap (editing a note, then clicking a status) can't undo each other.
@@ -731,16 +809,50 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
 
   const handleDue = (item: Item, due_on: string | null) => saveChanges(item, { due_on }, { due_on });
 
-  const handleDelete = async (item: Item) => {
-    setItems((prev) => prev.filter((i) => i.id !== item.id));
+  // Deleting waits a few seconds so Undo can bring the task back untouched. Leaving the
+  // page sends any that are still waiting.
+  const pendingDeletes = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const UNDO_MS = 5000;
+
+  const sendDelete = async (item: Item) => {
+    pendingDeletes.current.delete(item.id);
     try {
       await api.items.delete(item.id);
-      showToast("Item deleted");
     } catch (err) {
-      setItems((prev) => [...prev, item]);
+      setItems((prev) => (prev.some((i) => i.id === item.id) ? prev : [...prev, item]));
       showToast(getErrorMessage(err), "error");
     }
   };
+
+  const handleDelete = (item: Item) => {
+    setItems((prev) => prev.filter((i) => i.id !== item.id));
+    if (expandedId === item.id) setExpandedId(null);
+    pendingDeletes.current.set(item.id, setTimeout(() => sendDelete(item), UNDO_MS));
+    showToast("Task deleted", "success", {
+      label: "Undo",
+      onClick: () => {
+        clearTimeout(pendingDeletes.current.get(item.id));
+        pendingDeletes.current.delete(item.id);
+        setItems((prev) => (prev.some((i) => i.id === item.id) ? prev : [...prev, item]));
+      },
+    });
+  };
+
+  useEffect(() => {
+    const pending = pendingDeletes.current;
+    const flush = () => {
+      for (const [id, timer] of pending) {
+        clearTimeout(timer);
+        pending.delete(id);
+        api.items.delete(id).catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   const handleDragEnd = async ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
@@ -793,32 +905,6 @@ const TaskList = ({ items, setItems, showToast, emptyHint }: TaskListProps) => {
     <>
       <div className="task-heading">
         Open Items <span className="task-count">{open.length}</span>
-        {open.length > 0 && (
-          <div className="task-filters" role="group" aria-label="Filter open items">
-            <button
-              type="button"
-              className="task-status task-filter"
-              aria-pressed={filter === "all"}
-              onClick={() => handleFilter("all")}
-            >
-              All
-            </button>
-            {STATUSES.map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={`task-status task-filter task-status--${status}`}
-                aria-pressed={filter === status}
-                onClick={() => handleFilter(status)}
-              >
-                {STATUS_LABELS[status]}{" "}
-                <span className="task-filter-count">
-                  {open.filter((i) => i.status === status).length}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       {open.length === 0 ? (
         <div className="list-item">

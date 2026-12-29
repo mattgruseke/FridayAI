@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   DndContext,
@@ -15,6 +15,7 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import api, { ITEM_STATUSES } from "../api/client";
 import type { Item, ItemBox, ItemFlag, ItemStatus } from "../api/client";
 import TaskList from "../components/TaskList";
+import type { StatusFilter } from "../components/TaskList";
 import { formatScheduled } from "../config/familyCalendar";
 import {
   BOXES,
@@ -170,6 +171,66 @@ const StatusSelect = ({ item, onChange }: { item: Item; onChange: (status: ItemS
   </select>
 );
 
+// The ⋯ menu in the toolbar. For now it holds the default-view setting.
+const MoreMenu = ({ isDefault, viewLabel, onMakeDefault }: { isDefault: boolean; viewLabel: string; onMakeDefault: () => void }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | TouchEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="tasks-more" ref={ref}>
+      <button
+        type="button"
+        className="tasks-tool tasks-more-btn"
+        aria-label="More options"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+      {open && (
+        <div className="tasks-menu" role="menu">
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={isDefault}
+            className="tasks-menu-item"
+            onClick={() => {
+              if (!isDefault) onMakeDefault();
+              setOpen(false);
+            }}
+          >
+            <span className="tasks-menu-check" aria-hidden="true">{isDefault ? "✓" : ""}</span>
+            Open Tasks on {viewLabel}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ─── The page ──────────────────────────────────────────────────────────────
 
 // Every task as a list, the four boxes, or a status board. Only to-dos live here:
@@ -185,6 +246,9 @@ const Tasks = () => {
   const [lockNew, setLockNew] = useState(false);
   const [adding, setAdding] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
+  const [filter, setFilter] = useState<StatusFilter>("all");
+  // Flag and Lock show beside the add box only while you're adding something.
+  const [addActive, setAddActive] = useState(false);
   const [askDate, setAskDate] = useState<Item | null>(null);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -404,9 +468,9 @@ const Tasks = () => {
     <div className="container">
       <div className="main">
         <div className="section">
-          <div className="section-header">
+          <div className="section-header tasks-header">
             <span>Tasks</span>
-            <div className="tasks-view-controls">
+            <div className="tasks-toolbar">
               <div className="view-toggle" role="group" aria-label="Task view">
                 {VIEWS.map((v) => (
                   <button
@@ -420,18 +484,38 @@ const Tasks = () => {
                   </button>
                 ))}
               </div>
-              {view === defaultView ? (
-                <span className="tasks-default-note">Default</span>
-              ) : (
-                <button type="button" className="btn-link tasks-default-btn" onClick={makeDefault}>
-                  Make default
-                </button>
+              {view === "list" && status === "ready" && (
+                <select
+                  className="tasks-tool tasks-filter"
+                  aria-label="Show"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value as StatusFilter)}
+                >
+                  <option value="all">All {open.length}</option>
+                  {ITEM_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {STATUS_LABELS[s]} {open.filter((i) => i.status === s).length}
+                    </option>
+                  ))}
+                </select>
               )}
+              <MoreMenu
+                isDefault={view === defaultView}
+                viewLabel={VIEWS.find((v) => v.id === view)?.label ?? "List"}
+                onMakeDefault={makeDefault}
+              />
             </div>
           </div>
           <PageGuide id="tasks" />
 
-          <form className="inline-form tasks-add" onSubmit={handleAdd}>
+          <form
+            className={`inline-form tasks-add${addActive || title.trim() ? " tasks-add--active" : ""}`}
+            onSubmit={handleAdd}
+            onFocus={() => setAddActive(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAddActive(false);
+            }}
+          >
             <input
               className="input"
               type="text"
@@ -441,18 +525,20 @@ const Tasks = () => {
               placeholder="Add a task..."
               aria-label="New task"
             />
-            <select className="input tasks-add-select" aria-label="Flag" value={newFlag} onChange={(e) => setNewFlag(e.target.value)}>
-              <option value={NO_FLAG}>Flag...</option>
-              {FLAGS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-            <LockButton locked={lockNew} onToggle={() => setLockNew((l) => !l)} />
             <button className="btn" type="submit" disabled={adding || !title.trim()}>
               {adding ? "Adding..." : "Add"}
             </button>
+            <div className="tasks-add-extras">
+              <select className="input tasks-add-select" aria-label="Flag" value={newFlag} onChange={(e) => setNewFlag(e.target.value)}>
+                <option value={NO_FLAG}>Flag...</option>
+                {FLAGS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              <LockButton locked={lockNew} onToggle={() => setLockNew((l) => !l)} />
+            </div>
           </form>
 
           {status === "loading" && (
@@ -500,6 +586,8 @@ const Tasks = () => {
               setItems={setItems}
               showToast={showToast}
               emptyHint="Add one above to get started."
+              filter={filter}
+              onFilter={setFilter}
             />
           )}
 

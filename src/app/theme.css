@@ -273,6 +273,18 @@ code {
   animation: slideIn 0.3s ease-out;
 }
 
+.toast-action {
+  margin-left: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 @keyframes slideIn {
   from {
     transform: translateX(-100%);

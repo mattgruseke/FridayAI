@@ -32,30 +32,9 @@
   font-weight: normal;
 }
 
-.task-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.task-filter[aria-pressed="true"] {
-  cursor: pointer; /* unlike a task's status, pressing again turns it off */
-}
-
-.task-filter-count {
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 600px) {
   .task-heading {
     flex-wrap: wrap;
-  }
-
-  .task-filters {
-    flex-basis: 100%;
-    margin-left: 0;
   }
 }
 
@@ -145,6 +124,27 @@
 
 .task-meta {
   cursor: pointer;
+}
+
+/* The status pill at the start of the line under a task's name (StatusChip). */
+.task-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+  border-color: var(--status-color);
+  background: color-mix(in srgb, var(--status-color) 14%, transparent);
+  color: var(--status-color);
+  font-weight: 600;
+}
+
+.task-due-wrap:hover .task-status-chip {
+  color: var(--text);
+}
+
+.task-due-wrap:has(select.task-due-input:focus-visible) .task-status-chip {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .task-due-wrap {
@@ -333,6 +333,28 @@ body.dark-mode .task-flag--nice {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.task-details .task-statuses {
+  padding-left: 0;
+}
+
+.task-details-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 640px;
+}
+
+.btn.btn-danger-outline {
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
+  background: none;
+  color: var(--danger);
+}
+
+.btn.btn-danger-outline:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .task-details {

@@ -30,7 +30,7 @@ export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = 
   },
   tasks: {
     lead: "Things to get done.",
-    body: "Flag how much each task matters and give it a due date when it has one. List shows everything, Kanban sorts tasks by where they stand, and Matrix sorts them by urgent and important. Pick the view you like and tap Make default. Tasks can repeat too.",
+    body: "Flag how much each task matters and give it a due date when it has one. Tap the colored pill under a task to change where it stands, or tap its name for everything else. List shows everything, Kanban sorts tasks by where they stand, and Matrix by urgent and important. To always open on a view, tap ⋯.",
   },
   goals: {
     lead: "Things you've committed to.",
