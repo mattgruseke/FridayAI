@@ -13,6 +13,7 @@ import WeatherCard from "../components/WeatherCard";
 import { ChildcareCard, ComingUpCard, DinnersCard, useWeekData } from "../components/WeekCards";
 import { BrainDumpCard, GoalsCard, TasksCard, UpkeepCard } from "../components/DashboardCards";
 import CustomizeDashboard from "../components/CustomizeDashboard";
+import PageGuide from "../components/PageGuide";
 
 // The Dashboard, and the signed-in landing page: greeting, a quick-capture box that
 // drops straight into the Brain Dump, then the widgets each person picked, in their
@@ -77,6 +78,7 @@ const Landing = () => {
         {greetingFor(new Date().getHours())}, {name}.
       </h1>
       <p className="greeting-sub">Here&apos;s what&apos;s on deck for today.</p>
+      <PageGuide id="dashboard" flush />
 
       <form className="ask-bar" onSubmit={handleCapture}>
         <input

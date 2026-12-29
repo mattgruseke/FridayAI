@@ -41,6 +41,7 @@ import {
 } from "../config/familyCalendar";
 import type { DayPlan } from "../config/familyCalendar";
 import { formatDate, today } from "../config/homeRecords";
+import { memberFirstNames } from "../config/membership";
 import { getErrorMessage } from "../lib/errors";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
@@ -388,7 +389,21 @@ const PeoplePanel = ({
   showToast: ShowToast;
 }) => {
   const [name, setName] = useState("");
+  const [parentNames, setParentNames] = useState<string[]>([]);
   const active = people.filter((p) => !p.archived);
+
+  // Suggest the parents by the names the Weekly plan uses, so it can tell when a
+  // parent is down for childcare while at the office. Before the plan is set up,
+  // use first names from Profile.
+  useEffect(() => {
+    api.planner.settings
+      .getAll()
+      .then(async (rows) =>
+        rows[0] ? rows[0].parents.map((p) => p.name) : memberFirstNames(await api.household.get().catch(() => null))
+      )
+      .then(setParentNames)
+      .catch(() => setParentNames([]));
+  }, []);
 
   const add = async (newName: string) => {
     try {
@@ -410,8 +425,10 @@ const PeoplePanel = ({
     }
   };
 
-  const suggestions = SUGGESTED_PEOPLE.filter(
-    (s) => !active.some((p) => p.name.toLowerCase() === s.toLowerCase())
+  const suggestions = [...parentNames, ...SUGGESTED_PEOPLE].filter(
+    (s, index, all) =>
+      !active.some((p) => p.name.toLowerCase() === s.toLowerCase()) &&
+      all.findIndex((other) => other.toLowerCase() === s.toLowerCase()) === index
   );
 
   return (

@@ -5,6 +5,15 @@ export type Release = { date: string; items: { title: string; body: string }[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    date: "2026-12-29",
+    items: [
+      { title: "Every page explains itself", body: "A short note at the top of each page says what it's for and how to use it. Close it with ✕, and bring it back with \"What's this page for?\"" },
+      { title: "Food has its own section", body: "Restaurants and Meals now live under Food in the sidebar." },
+      { title: "See what's coming", body: "Help & support → Roadmap lists what we're building next. Tell us what you'd move up." },
+      { title: "Your names in the weekly plan", body: "Setting up the Weekly plan starts with your first names from Profile, and Childcare suggests them too." },
+    ],
+  },
+  {
     date: "2026-12-24",
     items: [
       { title: "Invite your partner", body: "Profile → Your partner. They join your household with the full app, and anything either of you locks stays private." },

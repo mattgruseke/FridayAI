@@ -39,6 +39,7 @@ import "../views/FamilyCalendar.css";
 import "../views/HomeRecords.css";
 import "./Tasks.css";
 import { LockBadge, LockButton } from "../components/Lock";
+import PageGuide from "../components/PageGuide";
 
 // "boxes" is the Eisenhower matrix and "board" the status board (Kanban); the ids stay
 // as they were so saved defaults keep working.
@@ -428,6 +429,7 @@ const Tasks = () => {
               )}
             </div>
           </div>
+          <PageGuide id="tasks" />
 
           <form className="inline-form tasks-add" onSubmit={handleAdd}>
             <input

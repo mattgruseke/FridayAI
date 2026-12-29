@@ -74,12 +74,12 @@ export const siteConfig = {
       ],
     },
     {
-      label: "Life",
-      icon: "heart",
-      tone: "#E06C84",
+      label: "Food",
+      icon: "chefHat",
+      tone: "#6BAF5B",
       items: [
         { href: "/restaurants", label: "Restaurants", icon: "utensils" },
-        { href: "/food", label: "Meals and food", icon: "pot" },
+        { href: "/food", label: "Meals", icon: "pot" },
       ],
     },
   ] satisfies NavGroup[],

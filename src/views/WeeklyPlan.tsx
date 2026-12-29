@@ -46,7 +46,7 @@ import {
   childcareUnplanned,
   cleanWork,
   dayIssues,
-  DEFAULT_PLANNER_SETTINGS,
+  defaultPlannerSettings,
   DINNER_PLAN_LABELS,
   emptyDinner,
   emptyWork,
@@ -66,6 +66,7 @@ import {
   suggestDinners,
 } from "../config/meals";
 import type { DinnerSuggestion } from "../config/meals";
+import { memberFirstNames } from "../config/membership";
 import { getErrorMessage } from "../lib/errors";
 import GroceryPanel from "./GroceryPanel";
 import { Field } from "./HomeRecordFields";
@@ -484,7 +485,7 @@ const DinnerEditor = ({
       <p className="item-meta fc-help">
         No meals to suggest yet.{" "}
         <Link href="/food" target="_blank">
-          Add some in Meals and food
+          Add some in Meals
         </Link>
       </p>
     )}
@@ -934,6 +935,8 @@ const WeeklyPlan = ({
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [panel, setPanel] = useState<Panel>(null);
   const [applying, setApplying] = useState(false);
+  // First names from Profile, used to fill in the parents on first setup.
+  const [memberNames, setMemberNames] = useState<string[]>([]);
 
   useEffect(() => {
     Promise.all([
@@ -946,8 +949,11 @@ const WeeklyPlan = ({
       api.calendar.overrides.getAll(),
       api.meals.getAll(),
       api.groceries.getAll(),
+      // Only needed for first setup's names, so a missing household isn't an error here.
+      api.household.get().catch(() => null),
     ])
-      .then(([loadedSettings, loadedDays, loadedEvents, items, loadedPeople, loadedSchedules, loadedOverrides, loadedMeals, loadedWeeks]) => {
+      .then(([loadedSettings, loadedDays, loadedEvents, items, loadedPeople, loadedSchedules, loadedOverrides, loadedMeals, loadedWeeks, household]) => {
+        setMemberNames(memberFirstNames(household));
         setMeals(sortMeals(loadedMeals));
         setGroceryWeeks(loadedWeeks);
         setSettingsRow(loadedSettings[0] ?? null);
@@ -970,7 +976,7 @@ const WeeklyPlan = ({
 
   const settings: PlannerSettingsInput = settingsRow
     ? { ...settingsRow, standard_days: settingsRow.standard_days ?? [] }
-    : DEFAULT_PLANNER_SETTINGS;
+    : defaultPlannerSettings(memberNames);
   const dates = useMemo(() => weekDates(anchor), [anchor]);
 
   const dayByDate = useMemo(() => new Map(days.map((d) => [d.plan_on, d])), [days]);

@@ -11,6 +11,7 @@ import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
+import PageGuide from "../components/PageGuide";
 
 const OTHER = "Other";
 
@@ -283,6 +284,7 @@ const ServiceProviders = () => {
               Add provider
             </button>
           </div>
+          <PageGuide id="providers" />
 
           {open === "new" && (
             <ProviderForm

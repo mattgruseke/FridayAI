@@ -107,7 +107,7 @@ const CalendarFeeds = ({
             required
             maxLength={80}
             value={name}
-            placeholder="Matt's work, Family..."
+            placeholder="Work, Family..."
             onChange={(e) => setName(e.target.value)}
           />
         </Field>

@@ -1,7 +1,7 @@
 "use client";
 
 // Help & support, opened from the bottom of the sidebar or the phone menu: What's new,
-// Share feedback (the feedback window) and Contact support (an email).
+// Roadmap, Share feedback (the feedback window) and Contact support (an email).
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +16,7 @@ const SUPPORT_EMAIL = "hello@meetfridayai.com";
 type Row = { icon: IconName; tone: string; title: string; blurb: string };
 
 const WHATS_NEW: Row = { icon: "zap", tone: "#E8B931", title: "What's new", blurb: "Catch up on the latest improvements" };
+const ROADMAP: Row = { icon: "map", tone: "#6BAF5B", title: "Roadmap", blurb: "See what we're building next" };
 const FEEDBACK: Row = { icon: "pencil", tone: "#5BB8D6", title: "Share feedback", blurb: "Tell us what to fix or build next" };
 const CONTACT: Row = { icon: "message", tone: "#9B6BE0", title: "Contact support", blurb: "Email us. A real person writes back" };
 
@@ -66,6 +67,9 @@ export default function HelpDialog({ onClose }: { onClose: () => void }) {
         </div>
         <Link href="/whats-new" className="help-row" onClick={onClose}>
           <RowBody row={WHATS_NEW} />
+        </Link>
+        <Link href="/roadmap" className="help-row" onClick={onClose}>
+          <RowBody row={ROADMAP} />
         </Link>
         <button type="button" className="help-row" onClick={() => setFeedback(true)}>
           <RowBody row={FEEDBACK} />

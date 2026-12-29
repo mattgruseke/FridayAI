@@ -144,7 +144,7 @@ const GroceryPanel = ({
       ) : (
         <p className="item-meta">
           No meals picked for the rest of this week. Pick one on a day&apos;s dinner, or from{" "}
-          <Link href="/food">Meals and food</Link>, and its groceries show up here.
+          <Link href="/food">Meals</Link>, and its groceries show up here.
         </p>
       )}
 

@@ -64,7 +64,7 @@ const MealDetail = ({ id }: { id: string }) => {
     setAddingTask(true);
     try {
       await api.items.create(title, {
-        notes: `From Meals and food: ${meal.name}${meal.recipe_url ? `\n${meal.recipe_url}` : ""}`,
+        notes: `From Meals: ${meal.name}${meal.recipe_url ? `\n${meal.recipe_url}` : ""}`,
       });
       showToast(`Added "${title}" to Tasks`);
     } catch (err) {
@@ -100,7 +100,7 @@ const MealDetail = ({ id }: { id: string }) => {
     return (
       <div className="rest-detail">
         <Link href="/food" className="back-link">
-          ← Meals and food
+          ← Meals
         </Link>
         <div className="rest-empty">
           <div className="rest-empty-title">Meal not found</div>
@@ -124,7 +124,7 @@ const MealDetail = ({ id }: { id: string }) => {
   return (
     <div className="rest-detail">
       <Link href={isMeal ? "/food" : "/food?tab=extras"} className="back-link">
-        ← {isMeal ? "Meals and food" : "Sides & desserts"}
+        ← {isMeal ? "Meals" : "Sides & desserts"}
       </Link>
 
       {editing ? (

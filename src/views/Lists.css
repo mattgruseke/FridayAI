@@ -23,11 +23,6 @@
   padding-left: 0;
 }
 
-.entry-blurb {
-  margin: 0;
-  padding: 10px 20px 0;
-}
-
 .entry-snippet {
   color: var(--muted-dim);
 }
@@ -133,11 +128,4 @@
 
 .link-result:hover {
   background: var(--hover);
-}
-
-@media (max-width: 600px) {
-  .entry-blurb {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
 }

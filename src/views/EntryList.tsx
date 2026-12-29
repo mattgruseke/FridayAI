@@ -10,6 +10,8 @@ import { LIST_INFO } from "../config/lists";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
+import PageGuide from "../components/PageGuide";
+import type { PageGuideId } from "../config/pageGuides";
 
 const inputOf = ({ kind, title, details, archived, is_private }: Entry): EntryInput => ({
   kind,
@@ -18,6 +20,8 @@ const inputOf = ({ kind, title, details, archived, is_private }: Entry): EntryIn
   archived,
   is_private: is_private ?? false,
 });
+
+const GUIDE_FOR: Record<EntryKind, PageGuideId> = { goal: "goals", idea: "ideas", note: "notes" };
 
 const newestFirst = (a: Entry, b: Entry) => b.created_at.localeCompare(a.created_at);
 
@@ -240,7 +244,7 @@ const EntryList = ({ kind }: { kind: EntryKind }) => {
           <div className="section-header">
             <span>{info.title}</span>
           </div>
-          <p className="item-meta entry-blurb">{info.blurb}</p>
+          <PageGuide id={GUIDE_FOR[kind]} />
 
           <form className="inline-form" onSubmit={handleAdd}>
             <input

@@ -2,27 +2,12 @@
 
 import type { DumpItem, Entry, EntryKind, Item, LinkType, SortTarget } from "@/api/client";
 
-export const LIST_INFO: Record<SortTarget, { label: string; title: string; path: string; blurb: string }> = {
-  task: { label: "Task", title: "Tasks", path: "/tasks", blurb: "" },
-  goal: {
-    label: "Goal",
-    title: "Goals",
-    path: "/goals",
-    blurb: "Things you've committed to that have a finish line and take many steps.",
-  },
-  idea: {
-    label: "Idea",
-    title: "Ideas",
-    path: "/ideas",
-    blurb: "Things that interest you but you haven't committed to. Move one to Goals when you do.",
-  },
-  note: {
-    label: "Note",
-    title: "Notes",
-    path: "/notes",
-    blurb: "Things to keep with nothing to do, including principles you want to hold on to.",
-  },
-  watch: { label: "Entertainment", title: "Entertainment", path: "/entertainment", blurb: "" },
+export const LIST_INFO: Record<SortTarget, { label: string; title: string; path: string }> = {
+  task: { label: "Task", title: "Tasks", path: "/tasks" },
+  goal: { label: "Goal", title: "Goals", path: "/goals" },
+  idea: { label: "Idea", title: "Ideas", path: "/ideas" },
+  note: { label: "Note", title: "Notes", path: "/notes" },
+  watch: { label: "Entertainment", title: "Entertainment", path: "/entertainment" },
 };
 
 // Long or multi-line Brain Dump text keeps a short title, with the whole thing as details.

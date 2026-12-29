@@ -1,0 +1,74 @@
+/* "What this page is for" (PageGuide.tsx). Sits under a section header, which pads
+   its content 20px each side (14px on phones); --flush is for pages laid out without one. */
+.page-guide {
+  padding: 12px 20px 0;
+}
+
+.page-guide--flush {
+  padding: 4px 0 12px;
+}
+
+.page-guide-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.page-guide-card > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.page-guide-text {
+  flex: 1;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.page-guide-close,
+.page-guide-reopen {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.page-guide-close {
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.page-guide-close:hover,
+.page-guide-reopen:hover {
+  color: var(--text);
+}
+
+.page-guide-reopen {
+  gap: 6px;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+@media (max-width: 600px) {
+  .page-guide {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .page-guide--flush {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}

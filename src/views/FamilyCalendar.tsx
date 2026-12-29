@@ -7,6 +7,7 @@ import Childcare from "./Childcare";
 import WeeklyPlan from "./WeeklyPlan";
 import "../components/Calendar.css";
 import "./FamilyCalendar.css";
+import PageGuide from "../components/PageGuide";
 
 const VIEWS = [
   { id: "plan", label: "Weekly plan" },
@@ -64,6 +65,7 @@ const FamilyCalendar = () => {
               ))}
             </div>
           </div>
+          <PageGuide id="calendar" />
           {view === "events" && <CalendarEvents showToast={showToast} />}
           {view === "childcare" && <Childcare showToast={showToast} initialDate={childcareDate} />}
           {view === "plan" && (

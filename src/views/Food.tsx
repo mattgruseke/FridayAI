@@ -36,6 +36,7 @@ import PlanMealPicker, { PlanDishPicker } from "./PlanMealPicker";
 import { Chips, toggleIn } from "./RestaurantForm";
 import "./FamilyCalendar.css";
 import "./HomeRecords.css";
+import PageGuide from "../components/PageGuide";
 
 const TABS = [
   { id: "meals", label: "Meals" },
@@ -45,7 +46,7 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]["id"];
 
-// Meals and food: meals for the week, sides and desserts to bring places, this week's
+// Meals: meals for the week, sides and desserts to bring places, this week's
 // groceries. Meals and sides & desserts share one list of recipes. A meal only becomes a
 // task when you add it as one from its page; listing meals never makes tasks.
 const Food = () => {
@@ -155,10 +156,9 @@ const Food = () => {
     <div className="restaurants">
       <div className="page-head food-head">
         <div>
-          <h1 className="page-title">Meals and food</h1>
-          <p className="page-sub">The meals you actually make, with what you need to buy for each one.</p>
+          <h1 className="page-title">Meals</h1>
         </div>
-        <div className="view-toggle" role="group" aria-label="Meals and food section">
+        <div className="view-toggle" role="group" aria-label="Meals section">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -172,7 +172,7 @@ const Food = () => {
           ))}
         </div>
       </div>
-
+      <PageGuide id="meals" flush />
 
       {status === "failed" && (
         <div className="rest-empty">

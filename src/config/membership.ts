@@ -18,4 +18,11 @@ export const householdName = (household: Pick<Household, "name" | "members">) =>
   return lastName ? `The ${lastName} Household` : "Your Household";
 };
 
+// "Matt" from "Matt Gruseke"; null when there's no name yet.
+export const firstName = (fullName: string | null | undefined) => fullName?.trim().split(/\s+/)[0] || null;
+
+// The members' first names in the order they joined, skipping anyone without a name.
+export const memberFirstNames = (household: Pick<Household, "members"> | null) =>
+  (household?.members ?? []).map((m) => firstName(m.full_name)).filter((n): n is string => !!n);
+
 export const memberYear = (iso: string) => new Date(iso).getFullYear();

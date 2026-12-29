@@ -10,6 +10,7 @@ import { COUNTS_EVENT, findTarget, HIDDEN_SORT_TARGETS, LIST_INFO } from "../con
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
+import PageGuide from "../components/PageGuide";
 
 const inputOf = ({ text, state, sorted_as, sorted_id, sorted_at, is_private }: DumpItem): DumpItemInput => ({
   text,
@@ -232,6 +233,7 @@ const BrainDump = () => {
           <div className="section-header">
             <span>Brain Dump</span>
           </div>
+          <PageGuide id="brain-dump" />
 
           <form className="inline-form" onSubmit={handleAdd}>
             <input

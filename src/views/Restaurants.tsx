@@ -9,6 +9,7 @@ import type { Cuisine, Occasion, Service, Town } from "../config/restaurants";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import RestaurantForm, { Chips, formatRating, restaurantMeta, toggleIn } from "./RestaurantForm";
+import PageGuide from "../components/PageGuide";
 
 // Restaurants list: location / cuisine / occasion / service chips filter the tiles below.
 // Within a row, chips are OR'd; across rows, AND'd; an empty row matches all.
@@ -68,9 +69,6 @@ const Restaurants = () => {
       <div className="page-head">
         <div>
           <h1 className="page-title">Restaurants</h1>
-          <p className="page-sub">
-            Every spot you&apos;ve logged, with the notes that actually make suggestions useful.
-          </p>
         </div>
         {!adding && (
           <button className="btn" onClick={() => setAdding(true)}>
@@ -78,6 +76,7 @@ const Restaurants = () => {
           </button>
         )}
       </div>
+      <PageGuide id="restaurants" flush />
 
       {adding && (
         <div className="rest-panel">

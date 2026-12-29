@@ -34,3 +34,16 @@
   font-size: 14.5px;
   line-height: 1.55;
 }
+
+/* Roadmap (views/Roadmap.tsx) reuses the layout above. */
+.whats-new-intro {
+  margin: -16px 0 28px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.whats-new-blurb {
+  margin: -4px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -25,19 +25,23 @@ import {
 } from "./familyCalendar";
 import type { DayPlan } from "./familyCalendar";
 
-export const DEFAULT_PLANNER_SETTINGS: PlannerSettingsInput = {
+// Where a new household starts. Parents get the partners' first names from Profile
+// (in the order they joined), or "Me" and "Partner" until there are names. Both stay
+// editable in the Weekly plan settings.
+export const defaultPlannerSettings = (names: string[] = []): PlannerSettingsInput => ({
   parents: [
-    { id: "parent_1", name: "Matt" },
-    { id: "parent_2", name: "Georgia" },
+    { id: "parent_1", name: names[0] || "Me" },
+    { id: "parent_2", name: names[1] || "Partner" },
   ],
   locations: [
-    { id: "new-york", name: "New York", kind: "commute", color: "#3B6AA8", archived: false },
-    { id: "stamford", name: "Stamford", kind: "commute", color: "#7D5BA6", archived: false },
+    { id: "office", name: "Office", kind: "commute", color: "#3B6AA8", archived: false },
     { id: "work-from-home", name: "Work from home", kind: "home", color: "#4E8A64", archived: false },
     { id: "off", name: "Off", kind: "off", color: "#64748B", archived: false },
   ],
   standard_days: [],
-};
+});
+
+export const DEFAULT_PLANNER_SETTINGS = defaultPlannerSettings();
 
 export const LOCATION_KIND_LABELS: Record<LocationKind, string> = {
   commute: "Commute and work hours",

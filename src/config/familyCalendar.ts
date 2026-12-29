@@ -33,7 +33,8 @@ export const FEED_COLORS = PERSON_COLORS.slice(1).map((c) => c.hex);
 
 export const inkFor = (hex: string) => PERSON_COLORS.find((c) => c.hex === hex)?.ink ?? "#FFFFFF";
 
-export const SUGGESTED_PEOPLE = ["Georgia", "Me", "Both of us", "Nanny", "Preschool", "My mom", "Mother-in-law"];
+// Offered when adding who looks after the kids, after the two parents' own names.
+export const SUGGESTED_PEOPLE = ["Both of us", "Nanny", "Preschool", "My mom", "Mother-in-law"];
 
 export const DEFAULT_COVERAGE = { start: "07:00", end: "18:00", days: [1, 2, 3, 4, 5] };
 

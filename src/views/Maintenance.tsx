@@ -24,6 +24,7 @@ import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import { Field, ReceiptCount, ReceiptsField, useReceiptDraft } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
+import PageGuide from "../components/PageGuide";
 
 // Which form is open. Only one at a time, and other rows wait until it's saved or
 // cancelled, so a stray click can't lose what's been typed.
@@ -387,6 +388,7 @@ const Maintenance = () => {
           <div className="section-header">
             <span>Maintenance schedule</span>
           </div>
+          <PageGuide id="maintenance" />
 
           <form className="inline-form record-add-form" onSubmit={handleAddSubmit}>
             <input

@@ -16,6 +16,7 @@ import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import { Field, ReceiptCount, ReceiptsField, useReceiptDraft } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
+import PageGuide from "../components/PageGuide";
 
 type SortKey = "completed_on" | "title" | "cost";
 type Sort = { key: SortKey; descending: boolean };
@@ -256,6 +257,7 @@ const Improvements = () => {
               Add entry
             </button>
           </div>
+          <PageGuide id="improvements" />
 
           {open === "new" && (
             <ImprovementForm
