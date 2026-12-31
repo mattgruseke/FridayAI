@@ -449,12 +449,27 @@ export type ChildcarePerson = {
   name: string;
   color: string;
   archived: boolean; // hidden from pickers, but kept for past schedules
+  kind?: "person" | "place" | null; // a grandparent or nanny, or a school or daycare
   created_at: string;
 };
 
 export type ChildcarePersonInput = Omit<ChildcarePerson, "id" | "created_at">;
 
-export type ChildcareBlock = { person_id: string; start: string; end: string }; // HH:MM
+// A stretch of a kid's day: who has them, or where they are. It starts when they head
+// out the door, so the trip there counts as part of it.
+export type ChildcareBlock = {
+  person_id: string;
+  start: string; // HH:MM
+  end: string; // HH:MM
+  kid_id?: string; // unset means all the kids
+  at?: "home" | "away"; // at your house, or theirs. Unset on older blocks: see isAtHome.
+  takes?: string | null; // who gets them there: a childcare person's id, or BUS
+  brings?: string | null; // who picks them up after, the same way
+};
+
+export const BUS = "bus";
+
+export type Kid = { id: string; name: string; archived?: boolean };
 
 // A normal week, in effect from effective_from until a later one takes over, so
 // changing it never rewrites past weeks. weekday is 0 (Sunday) to 6.
@@ -523,11 +538,12 @@ export const calendarAPI = {
 };
 
 // Weekly plan API — one row per planned day, plus the household's parents and work
-// locations. Each day is filled in by hand: nothing carries over between weeks.
+// locations. Work comes from the usual week unless that day was changed.
 export const PARENT_IDS = ["parent_1", "parent_2"] as const;
 export type ParentId = (typeof PARENT_IDS)[number];
 
-export type PlannerParent = { id: ParentId; name: string };
+// person_id is the parent's own entry in the childcare people.
+export type PlannerParent = { id: ParentId; name: string; person_id?: string };
 
 // commute: leave home, work, come back. home: working hours only. off: no hours.
 export const LOCATION_KINDS = ["commute", "home", "off"] as const;
@@ -537,6 +553,7 @@ export type PlannerLocation = {
   id: string;
   name: string;
   kind: LocationKind;
+  address?: string | null;
   color: string;
   archived: boolean; // hidden from pickers, but kept for past days
 };
@@ -546,6 +563,7 @@ export type PlannerSettings = {
   parents: PlannerParent[];
   locations: PlannerLocation[];
   standard_days: PlannerStandardDay[];
+  kids?: Kid[] | null; // null: not asked yet. []: no kids at home.
   created_at: string;
 };
 
@@ -560,12 +578,17 @@ export type PlannerWork = {
   home_at: string | null; // HH:MM, ends the commute home
 };
 
-// A saved day to fill in from, like "New York, 7:22 train". A parent can have several,
-// and the one marked is_default is what "Apply standard days" uses.
+// One place in a parent's usual week: which weekdays they're there (0 = Sunday), and
+// the times that go with it. No weekdays means somewhere they only go sometimes, kept
+// for its times. All of a parent's entries sharing a `from` date make up one version of
+// their usual week, in effect until a later one starts, so a change never rewrites past
+// weeks. Entries saved before usual weeks existed have neither weekdays nor from.
 export type PlannerStandardDay = {
   id: string;
   parent_id: ParentId;
-  is_default: boolean;
+  is_default: boolean; // only used by those older entries
+  weekdays?: number[];
+  from?: string; // YYYY-MM-DD
   work: PlannerWork;
 };
 

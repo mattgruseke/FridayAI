@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import api, { DINNER_PLANS, LOCATION_KINDS, PARENT_IDS } from "../api/client";
+import api, { DINNER_PLANS } from "../api/client";
 import type {
   CalendarEvent,
   ChildcareOverride,
@@ -12,7 +12,6 @@ import type {
   DinnerPlan,
   GroceryWeekDraft,
   Item,
-  LocationKind,
   Meal,
   ParentId,
   PlannerDish,
@@ -27,14 +26,19 @@ import type {
 } from "../api/client";
 import {
   addDays,
+  dayLines,
   formatDay,
   formatTime,
   holidaysOn,
   inkFor,
   normalizeTime,
-  PERSON_COLORS,
   planFor,
+  startOfWeek,
+  gapLabel,
   gapsIn,
+  joinNames,
+  kidGroups,
+  lineText,
   toMinutes,
   weekDates,
   weekdayOf,
@@ -43,6 +47,7 @@ import {
 import type { DayPlan } from "../config/familyCalendar";
 import { formatDate, today } from "../config/homeRecords";
 import {
+  careContext,
   childcareUnplanned,
   cleanWork,
   dayIssues,
@@ -50,11 +55,16 @@ import {
   DINNER_PLAN_LABELS,
   emptyDinner,
   emptyWork,
-  LOCATION_KIND_LABELS,
+  locationsFor,
   rangeLabel,
-  standardDayLabel,
-  standardDaysFor,
+  sameWork,
+  saveUsualWeek,
+  usualWeekDraft,
+  usualWeekOn,
+  usualWeekProblem,
+  usualWork,
   workLines,
+  workOn,
   workProblem,
 } from "../config/weeklyPlan";
 import {
@@ -68,6 +78,7 @@ import {
 import type { DinnerSuggestion } from "../config/meals";
 import { memberFirstNames } from "../config/membership";
 import { getErrorMessage } from "../lib/errors";
+import UsualWeekFields, { WorkFields } from "../components/UsualWeekFields";
 import GroceryPanel from "./GroceryPanel";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
@@ -76,125 +87,44 @@ const shortDay = (date: string) => WEEKDAYS[weekdayOf(date)].slice(0, 3);
 
 const blockLabel = (start: string, end: string) => rangeLabel(toMinutes(start), toMinutes(end));
 
-// ─── Work fields, shared by day editing and standard days ──────────────────
+// ─── The usual week ────────────────────────────────────────────────────────
 
-const WorkFields = ({
-  work,
-  kind,
-  onChange,
-}: {
-  work: PlannerWork;
-  kind: LocationKind | undefined;
-  onChange: (work: PlannerWork) => void;
-}) => {
-  if (!kind || kind === "off") return null;
-  const timeField = (label: string, field: "leave_at" | "start" | "end" | "home_at") => (
-    <Field label={label}>
-      <input
-        className="input"
-        type="time"
-        value={work[field] ?? ""}
-        onChange={(e) => onChange({ ...work, [field]: e.target.value || null })}
-      />
-    </Field>
-  );
-  return (
-    <div className="wp-times">
-      {kind === "commute" && (
-        <Field label="How you get there">
-          <input
-            className="input"
-            type="text"
-            maxLength={80}
-            value={work.commute ?? ""}
-            placeholder="7:22 train, drive..."
-            onChange={(e) => onChange({ ...work, commute: e.target.value || null })}
-          />
-        </Field>
-      )}
-      {kind === "commute" && timeField("Leave home", "leave_at")}
-      {timeField("Start work", "start")}
-      {timeField("Finish work", "end")}
-      {kind === "commute" && timeField("Back home", "home_at")}
-    </div>
-  );
-};
-
-// ─── Parents and locations ─────────────────────────────────────────────────
-
-const SetupPanel = ({
+const UsualWeekPanel = ({
   row,
   settings,
+  startFrom,
   onSaved,
   onCancel,
   showToast,
 }: {
   row: PlannerSettings | null;
   settings: PlannerSettingsInput;
+  startFrom: string;
   onSaved: (saved: PlannerSettings) => void;
   onCancel: () => void;
   showToast: ShowToast;
 }) => {
-  const [parents, setParents] = useState(settings.parents);
-  const [locations, setLocations] = useState(settings.locations);
-  const [standardDays, setStandardDays] = useState(settings.standard_days);
+  const [draft, setDraft] = useState(() => usualWeekDraft(settings, startFrom));
+  const [from, setFrom] = useState(startFrom);
   const [saving, setSaving] = useState(false);
+  const ref = useRef<HTMLFormElement>(null);
 
-  const activeLocations = locations.filter((l) => !l.archived);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
-  const updateStandardDay = (id: string, change: Partial<PlannerStandardDay>) =>
-    setStandardDays((prev) => prev.map((s) => (s.id === id ? { ...s, ...change } : s)));
-
-  // Each parent has one standard, so marking one unmarks the rest.
-  const makeStandard = (day: PlannerStandardDay) =>
-    setStandardDays((prev) =>
-      prev.map((s) => (s.parent_id === day.parent_id ? { ...s, is_default: s.id === day.id } : s))
-    );
-
-  const addStandardDay = (parent: ParentId) => {
-    const location = activeLocations.find((l) => l.kind === "commute") ?? activeLocations[0];
-    setStandardDays((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        parent_id: parent,
-        is_default: !prev.some((s) => s.parent_id === parent && s.is_default),
-        work: { ...emptyWork(), location_id: location?.id ?? null },
-      },
-    ]);
-  };
-
-  // A parent who still has standard days keeps a marked one.
-  const withStandardMarked = (days: PlannerStandardDay[]) =>
-    days.map((day, index) =>
-      !day.is_default &&
-      !days.some((s) => s.parent_id === day.parent_id && s.is_default) &&
-      days.findIndex((s) => s.parent_id === day.parent_id) === index
-        ? { ...day, is_default: true }
-        : day
-    );
-
-  const removeStandardDay = (id: string) =>
-    setStandardDays((prev) => withStandardMarked(prev.filter((s) => s.id !== id)));
-
-  const removeLocation = (id: string) => {
-    updateLocation(id, { archived: true });
-    setStandardDays((prev) => withStandardMarked(prev.filter((s) => s.work.location_id !== id)));
-  };
-
-  const updateLocation = (id: string, change: Partial<PlannerLocation>) =>
-    setLocations((prev) => prev.map((l) => (l.id === id ? { ...l, ...change } : l)));
-
-  const addLocation = () =>
-    setLocations((prev) => {
-      const used = prev.filter((l) => !l.archived).map((l) => l.color);
-      const color = (PERSON_COLORS.find((c) => !used.includes(c.hex)) ?? PERSON_COLORS[0]).hex;
-      return [...prev, { id: crypto.randomUUID(), name: "", kind: "commute", color, archived: false }];
-    });
+  const nextChange = settings.standard_days
+    .flatMap((s) => (s.from && s.from > from ? [s.from] : []))
+    .sort()[0];
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const input = { parents, locations, standard_days: standardDays };
+    const problem = usualWeekProblem(draft);
+    if (problem) {
+      showToast(problem, "error");
+      return;
+    }
+    const input = saveUsualWeek(settings, draft, from);
     setSaving(true);
     try {
       onSaved(row ? await api.planner.settings.update(row.id, input) : await api.planner.settings.create(input));
@@ -205,153 +135,25 @@ const SetupPanel = ({
   };
 
   return (
-    <form className="fc-editor" onSubmit={handleSubmit}>
-      <div className="fc-subhead">Parents</div>
-      <div className="wp-parent-names">
-        {parents.map((parent, index) => (
-          <Field key={parent.id} label={`Parent ${index + 1}`}>
-            <input
-              className="input"
-              type="text"
-              required
-              maxLength={80}
-              value={parent.name}
-              onChange={(e) =>
-                setParents((prev) => prev.map((p) => (p.id === parent.id ? { ...p, name: e.target.value } : p)))
-              }
-            />
-          </Field>
-        ))}
+    <form ref={ref} className="fc-editor" onSubmit={handleSubmit}>
+      <div className="fc-title wp-editor-title">Your usual week</div>
+      <p className="item-meta fc-help">
+        Tap where each of you is on a normal week, and every week fills itself in. When a day is different, change just
+        that day on the plan.
+      </p>
+      <UsualWeekFields draft={draft} onChange={setDraft} />
+      <div className="fc-coverage">
+        <Field label="Starting">
+          <input className="input" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
       </div>
-      <p className="item-meta fc-help">
-        Use the same name as on the Childcare tab, and the plan can flag a parent who&apos;s covering childcare while at
-        the office.
+      <p className="item-meta">
+        Days before this keep the week they had.
+        {nextChange && ` You already have a change starting ${formatDate(nextChange)}, which takes over then.`}
       </p>
-
-      <div className="fc-subhead">Work locations</div>
-      {locations
-        .filter((l) => !l.archived)
-        .map((location) => (
-          <div key={location.id} className="wp-location-row">
-            <input
-              className="input"
-              type="text"
-              required
-              maxLength={80}
-              aria-label="Location name"
-              placeholder="Location name"
-              value={location.name}
-              onChange={(e) => updateLocation(location.id, { name: e.target.value })}
-            />
-            <select
-              className="input"
-              aria-label={`What ${location.name || "this location"} involves`}
-              value={location.kind}
-              onChange={(e) => updateLocation(location.id, { kind: e.target.value as LocationKind })}
-            >
-              {LOCATION_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {LOCATION_KIND_LABELS[kind]}
-                </option>
-              ))}
-            </select>
-            <div className="fc-swatches" role="group" aria-label={`Color for ${location.name || "this location"}`}>
-              {PERSON_COLORS.map((c) => (
-                <button
-                  key={c.hex}
-                  type="button"
-                  className={`fc-swatch${location.color === c.hex ? " fc-swatch--on" : ""}`}
-                  style={{ background: c.hex }}
-                  aria-label={`Color ${c.hex}`}
-                  aria-pressed={location.color === c.hex}
-                  onClick={() => updateLocation(location.id, { color: c.hex })}
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              className="btn-link btn-link--danger"
-              aria-label={`Remove ${location.name || "this location"}`}
-              onClick={() => removeLocation(location.id)}
-            >
-              remove
-            </button>
-          </div>
-        ))}
-      <button type="button" className="btn-link fc-add-block" onClick={addLocation}>
-        + add location
-      </button>
-      <p className="item-meta fc-help">Removing a location keeps it on past days, but it won&apos;t be offered for new ones.</p>
-
-      <div className="fc-subhead">Standard days</div>
-      <p className="item-meta fc-help">
-        Save your usual days, like one for each train you take. The one marked Standard is what Apply standard days fills
-        in. Picking a location on any day fills in the times saved for it, and you can still change them.
-      </p>
-      {parents.map((parent) => (
-        <div key={parent.id} className="wp-editor-section">
-          <div className="record-label">{parent.name || "Parent"}</div>
-          {standardDays
-            .filter((s) => s.parent_id === parent.id)
-            .map((day, index) => {
-              const label = `${parent.name || "Parent"}'s standard day ${index + 1}`;
-              return (
-                <div key={day.id} className="wp-standard-day">
-                  <div className="wp-location-row">
-                    <select
-                      className="input"
-                      aria-label={`${label}: location`}
-                      value={day.work.location_id ?? ""}
-                      onChange={(e) =>
-                        updateStandardDay(day.id, { work: { ...day.work, location_id: e.target.value } })
-                      }
-                    >
-                      {activeLocations.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name || "New location"}
-                        </option>
-                      ))}
-                    </select>
-                    <label className="fc-check">
-                      <input
-                        type="radio"
-                        name={`standard-${parent.id}`}
-                        checked={day.is_default}
-                        onChange={() => makeStandard(day)}
-                      />
-                      Standard
-                    </label>
-                    <button
-                      type="button"
-                      className="btn-link btn-link--danger"
-                      aria-label={`Remove ${label}`}
-                      onClick={() => removeStandardDay(day.id)}
-                    >
-                      remove
-                    </button>
-                  </div>
-                  <WorkFields
-                    work={day.work}
-                    kind={locations.find((l) => l.id === day.work.location_id)?.kind}
-                    onChange={(work) => updateStandardDay(day.id, { work })}
-                  />
-                </div>
-              );
-            })}
-          <button
-            type="button"
-            className="btn-link fc-add-block"
-            disabled={activeLocations.length === 0}
-            onClick={() => addStandardDay(parent.id)}
-          >
-            + add a standard day for {parent.name || "this parent"}
-          </button>
-        </div>
-      ))}
-
       <div className="record-actions">
         <button className="btn" type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? "Saving..." : "Save usual week"}
         </button>
         {row && (
           <button type="button" className="btn-link" onClick={onCancel}>
@@ -368,32 +170,42 @@ const SetupPanel = ({
 const WorkEditor = ({
   name,
   work,
+  usual,
+  usualPlaces,
   locations,
-  standardDays,
+  options,
   onChange,
 }: {
   name: string;
   work: PlannerWork;
+  usual: PlannerWork | undefined;
+  usualPlaces: PlannerStandardDay[];
   locations: PlannerLocation[];
-  standardDays: PlannerStandardDay[];
+  options: PlannerLocation[];
   onChange: (work: PlannerWork) => void;
 }) => {
-  const kind = locations.find((l) => l.id === work.location_id)?.kind;
+  const current = locations.find((l) => l.id === work.location_id);
+  const changed = usual && !sameWork(cleanWork(work, locations), usual);
 
-  // Switching location brings in that location's saved times, if there are any, since
-  // the old location's times no longer apply. Nothing's kept until the day is saved.
+  // Each place brings its own usual times, so switching from one office to another
+  // doesn't keep the first one's train.
   const pickLocation = (location: PlannerLocation) => {
-    const saved = standardDays.filter((s) => s.work.location_id === location.id);
-    const match = saved.find((s) => s.is_default) ?? saved[0];
-    onChange(match ? { ...match.work } : { ...work, location_id: location.id });
+    const match = usualPlaces.find((s) => s.work.location_id === location.id);
+    onChange({ ...emptyWork(), ...match?.work, location_id: location.id });
   };
 
   return (
     <div className="wp-editor-section">
-      <div className="fc-subhead">{name}&apos;s work</div>
+      <div className="wp-editor-head">
+        <div className="fc-subhead">{name}&apos;s work</div>
+        {changed && (
+          <button type="button" className="btn-link" onClick={() => onChange({ ...emptyWork(), ...usual })}>
+            back to usual
+          </button>
+        )}
+      </div>
       <div className="wp-options" role="group" aria-label={`${name}'s work location`}>
-        {locations
-          .filter((l) => !l.archived || l.id === work.location_id)
+        {[...options, ...(current && !options.some((l) => l.id === current.id) ? [current] : [])]
           .map((location) => {
             const on = work.location_id === location.id;
             return (
@@ -403,24 +215,26 @@ const WorkEditor = ({
                 className="wp-option"
                 style={on ? { background: location.color, borderColor: location.color, color: inkFor(location.color), fontWeight: 600 } : undefined}
                 aria-pressed={on}
-                onClick={() => (on ? onChange({ ...work, location_id: null }) : pickLocation(location))}
+                onClick={() => {
+                  if (!on) pickLocation(location);
+                }}
               >
                 {location.name}
               </button>
             );
           })}
       </div>
-      {standardDays.length > 0 && (
-        <div className="wp-options" role="group" aria-label={`Fill in ${name}'s day from a standard day`}>
-          <span className="record-label wp-options-label">Standard days</span>
-          {standardDays.map((day) => (
-            <button key={day.id} type="button" className="record-chip" onClick={() => onChange({ ...day.work })}>
-              {standardDayLabel(day, locations)}
-            </button>
-          ))}
-        </div>
+      {current?.address && (
+        <a
+          className="item-meta"
+          href={`https://maps.apple.com/?q=${encodeURIComponent(current.address)}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {current.address}
+        </a>
       )}
-      <WorkFields work={work} kind={kind} onChange={onChange} />
+      <WorkFields work={work} kind={current?.kind} onChange={onChange} />
     </div>
   );
 };
@@ -612,10 +426,13 @@ const DayEditor = ({
   onEditChildcare: (date: string) => void;
   showToast: ShowToast;
 }) => {
-  const [work, setWork] = useState<Record<ParentId, PlannerWork>>(() => ({
-    parent_1: { ...emptyWork(), ...row?.work.parent_1 },
-    parent_2: { ...emptyWork(), ...row?.work.parent_2 },
-  }));
+  const [work, setWork] = useState<Record<ParentId, PlannerWork>>(() => {
+    const planned = workOn(date, row, settings);
+    return {
+      parent_1: { ...emptyWork(), ...planned.parent_1 },
+      parent_2: { ...emptyWork(), ...planned.parent_2 },
+    };
+  });
   const [dinner, setDinner] = useState<PlannerDinner>(() => ({ ...emptyDinner(), ...row?.dinner }));
   const [dishes, setDishes] = useState<PlannerDish[]>(row?.dishes ?? []);
   const [note, setNote] = useState(row?.note ?? "");
@@ -626,12 +443,20 @@ const DayEditor = ({
     ref.current?.scrollIntoView({ block: "nearest" });
   }, []);
 
+  // Only what's different from the usual week is saved, so the rest keeps following it.
+  const changedWork = () => {
+    const changed: PlanDayInput["work"] = {};
+    for (const { id } of settings.parents) {
+      const entry = cleanWork(work[id], settings.locations);
+      const usual = usualWork(id, date, settings);
+      if (entry.location_id && !(usual && sameWork(entry, usual))) changed[id] = entry;
+    }
+    return changed;
+  };
+
   const buildInput = (): PlanDayInput => ({
     plan_on: date,
-    work: {
-      parent_1: cleanWork(work.parent_1, settings.locations),
-      parent_2: cleanWork(work.parent_2, settings.locations),
-    },
+    work: changedWork(),
     dinner,
     dishes,
     note: note || null,
@@ -643,7 +468,7 @@ const DayEditor = ({
   const save = async (goToNextDay: boolean) => {
     const input = buildInput();
     for (const parent of settings.parents) {
-      const problem = workProblem(input.work[parent.id] as PlannerWork);
+      const problem = workProblem(cleanWork(work[parent.id], settings.locations));
       if (problem) {
         showToast(`${parent.name}: ${problem}`, "error");
         return;
@@ -659,7 +484,7 @@ const DayEditor = ({
   };
 
   const handleClear = async () => {
-    if (!row || !window.confirm(`Clear everything planned for ${formatDay(date)}?`)) return;
+    if (!row || !window.confirm(`Clear what's planned for ${formatDay(date)}, including dinner and notes? Work goes back to the usual week.`)) return;
     try {
       await api.planner.days.delete(row.id);
       onCleared();
@@ -689,7 +514,9 @@ const DayEditor = ({
           name={parent.name}
           work={work[parent.id]}
           locations={settings.locations}
-          standardDays={standardDaysFor(parent.id, settings)}
+          usual={usualWork(parent.id, date, settings)}
+          usualPlaces={usualWeekOn(parent.id, date, settings)}
+          options={locationsFor(parent.id, date, settings)}
           onChange={(next) => setWork((prev) => ({ ...prev, [parent.id]: next }))}
         />
       ))}
@@ -710,12 +537,19 @@ const DayEditor = ({
           </button>
         </div>
         <div className="item-meta">
-          {care.blocks.map((b) => `${nameOf(b.person_id)} ${blockLabel(b.start, b.end)}`).join(" · ") ||
-            "Nobody scheduled"}
+          {kidGroups(care)
+            .filter((g) => g.blocks.length > 0)
+            .map(
+              (g) =>
+                `${g.names.length > 0 ? `${joinNames(g.names)}: ` : ""}${g.blocks
+                  .map((b) => `${nameOf(b.person_id)} ${blockLabel(b.start, b.end)}`)
+                  .join(", ")}`
+            )
+            .join(" · ") || "Nobody scheduled"}
           {gaps.length > 0 && (
             <span className="fc-gap-text">
               {" "}
-              · {gaps.map((g) => `Gap ${rangeLabel(g.start, g.end)}`).join(", ")}
+              · {gaps.map(gapLabel).join(", ")}
             </span>
           )}
         </div>
@@ -825,8 +659,9 @@ const DayEditor = ({
 const NotPlanned = ({ past }: { past: boolean }) =>
   past ? <span className="wp-empty">—</span> : <span className="wp-missing">Not planned</span>;
 
-const WorkCell = ({ work, location, past }: { work?: PlannerWork; location?: PlannerLocation; past: boolean }) => {
-  if (!work || !location) return <NotPlanned past={past} />;
+const WorkCell = ({ work, location, quiet }: { work?: PlannerWork; location?: PlannerLocation; quiet: boolean }) => {
+  // Nobody has to say they're off on a weekend.
+  if (!work || !location) return <span className="wp-empty">{quiet ? "—" : "Tap to set"}</span>;
   return (
     <>
       <span className="wp-location" style={{ background: location.color, color: inkFor(location.color) }}>
@@ -876,32 +711,29 @@ const CareCell = ({
   plan,
   unplanned,
   past,
-  nameOf,
-  colorOf,
+  people,
 }: {
   plan: DayPlan;
   unplanned: boolean;
   past: boolean;
-  nameOf: (id: string) => string;
-  colorOf: (id: string) => string;
+  people: ChildcarePerson[];
 }) => {
   const gaps = gapsIn(plan);
   if (plan.blocks.length === 0 && gaps.length === 0) {
-    return unplanned ? <NotPlanned past={past} /> : <span className="wp-empty">Not needed</span>;
+    if (!unplanned) return <span className="wp-empty">{plan.kids.length > 0 ? "Home" : "Not needed"}</span>;
+    // Not a problem until they've said there are kids.
+    return plan.kids.length > 0 ? <NotPlanned past={past} /> : <span className="wp-empty">{past ? "—" : "Tap to set"}</span>;
   }
   return (
     <>
-      {plan.blocks.map((block) => (
-        <span key={`${block.person_id}-${block.start}`} className="wp-care-row">
-          <span className="fc-swatch fc-swatch--small" style={{ background: colorOf(block.person_id) }} aria-hidden="true" />
-          <span>
-            <span className="wp-strong">{nameOf(block.person_id)}</span> {blockLabel(block.start, block.end)}
-          </span>
+      {dayLines(plan, people).map((line) => (
+        <span key={line.key} className={line.trip && !line.trip.who && !past ? "wp-missing" : undefined}>
+          <span className="wp-strong">{formatTime(line.time)}</span> {lineText(line, people)}
         </span>
       ))}
       {gaps.map((gap) => (
-        <span key={gap.start} className={past ? "wp-empty" : "wp-missing"}>
-          Gap {rangeLabel(gap.start, gap.end)}
+        <span key={`${gap.who}-${gap.start}`} className={past ? "wp-empty" : "wp-missing"}>
+          {gapLabel(gap)}
         </span>
       ))}
       {plan.override?.note && <span className="wp-note">{plan.override.note}</span>}
@@ -909,7 +741,7 @@ const CareCell = ({
   );
 };
 
-type Panel = "setup" | { date: string } | null;
+type Panel = "usual" | { date: string } | null;
 
 const WeeklyPlan = ({
   showToast,
@@ -934,7 +766,6 @@ const WeeklyPlan = ({
   const [overrides, setOverrides] = useState<ChildcareOverride[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [panel, setPanel] = useState<Panel>(null);
-  const [applying, setApplying] = useState(false);
   // First names from Profile, used to fill in the parents on first setup.
   const [memberNames, setMemberNames] = useState<string[]>([]);
 
@@ -964,7 +795,7 @@ const WeeklyPlan = ({
         setSchedules(loadedSchedules);
         setOverrides(loadedOverrides);
         setStatus("ready");
-        if (loadedSettings.length === 0) setPanel("setup");
+        if (loadedSettings.length === 0) setPanel("usual");
       })
       .catch((err) => {
         // Nothing's shown or editable if this fails, so a partial load can't be saved over real data.
@@ -982,10 +813,15 @@ const WeeklyPlan = ({
   const dayByDate = useMemo(() => new Map(days.map((d) => [d.plan_on, d])), [days]);
   const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const nameOf = (id: string) => personById.get(id)?.name ?? "Unknown";
-  const colorOf = (id: string) => personById.get(id)?.color ?? "#64748B";
   const locationOf = (id: string | null | undefined) => settings.locations.find((l) => l.id === id);
 
-  const careOf = (date: string) => planFor(date, schedules, overrides);
+  // Before anyone has a usual week, the first one covers this whole week. After that a
+  // change starts today, or with the week you're looking at if that's later.
+  const hasUsualWeek = settings.standard_days.some((s) => s.weekdays);
+  const usualStart = !hasUsualWeek ? startOfWeek(now) : dates[0] > now ? dates[0] : now;
+
+  const careOf = (date: string) =>
+    planFor(date, schedules, overrides, careContext(date, dayByDate.get(date), settings));
 
   // Days that have already passed aren't worth nagging about.
   const issues = dates
@@ -1017,7 +853,11 @@ const WeeklyPlan = ({
     for (const date of dates) {
       const day = dayByDate.get(date);
       if (date < now || day?.dinner?.plan) continue;
-      const [best] = suggestDinners({ date, day, settings, meals: meals.filter(isDinnerMeal), days, excludeIds: used });
+      const [best] = suggestDinners({
+        date,
+        day: { work: workOn(date, day, settings), dinner: day?.dinner ?? emptyDinner() },
+        settings,
+        meals: meals.filter(isDinnerMeal), days, excludeIds: used });
       if (best) {
         result.set(date, best.meal);
         used.push(best.meal.id);
@@ -1036,47 +876,6 @@ const WeeklyPlan = ({
     );
     setPanel(goToNextDay ? { date: addDays(saved.plan_on, 1) } : null);
     showToast("Day saved");
-  };
-
-  // Fills in this week's blank weekdays from each parent's standard day. It reloads
-  // first and skips anything already filled in, so it can't write over a plan.
-  const applyStandardDays = async () => {
-    const standards = PARENT_IDS.flatMap((id) => standardDaysFor(id, settings).filter((s) => s.is_default));
-    if (standards.length === 0) {
-      showToast("Set up a standard day first", "error");
-      setPanel("setup");
-      return;
-    }
-    setApplying(true);
-    try {
-      const latest = await api.planner.days.getAll();
-      setDays(latest);
-      let filled = 0;
-      for (const date of dates.slice(0, 5).filter((d) => d >= now)) {
-        const row = latest.find((d) => d.plan_on === date);
-        const work = { ...row?.work };
-        const blanks = standards.filter((s) => !work[s.parent_id]?.location_id);
-        if (blanks.length === 0) continue;
-        for (const standard of blanks) work[standard.parent_id] = { ...standard.work };
-        const input: PlanDayInput = {
-          plan_on: date,
-          work,
-          dinner: { ...emptyDinner(), ...row?.dinner },
-          dishes: row?.dishes ?? [],
-          note: row?.note ?? null,
-        };
-        const saved = row ? await api.planner.days.update(row.id, input) : await api.planner.days.create(input);
-        setDays((prev) =>
-          prev.some((d) => d.id === saved.id) ? prev.map((d) => (d.id === saved.id ? saved : d)) : [...prev, saved]
-        );
-        filled += 1;
-      }
-      showToast(filled > 0 ? `Filled in ${filled} ${filled === 1 ? "day" : "days"}` : "No blank weekdays to fill");
-    } catch (err) {
-      showToast(getErrorMessage(err), "error");
-    } finally {
-      setApplying(false);
-    }
   };
 
   return (
@@ -1110,18 +909,10 @@ const WeeklyPlan = ({
           <button
             type="button"
             className="record-secondary"
-            disabled={status !== "ready" || applying || panel !== null || dates[4] < now}
-            onClick={applyStandardDays}
+            disabled={status !== "ready"}
+            onClick={() => setPanel("usual")}
           >
-            {applying ? "Applying..." : "Apply standard days"}
-          </button>
-          <button
-            type="button"
-            className="record-secondary"
-            disabled={status !== "ready" || applying}
-            onClick={() => setPanel("setup")}
-          >
-            Parents &amp; locations
+            Usual week
           </button>
         </div>
       </div>
@@ -1143,14 +934,15 @@ const WeeklyPlan = ({
 
       {status === "ready" && (
         <>
-          {panel === "setup" && (
-            <SetupPanel
+          {panel === "usual" && (
+            <UsualWeekPanel
               row={settingsRow}
               settings={settings}
+              startFrom={usualStart}
               onSaved={(saved) => {
                 setSettingsRow(saved);
                 setPanel(null);
-                showToast("Saved");
+                showToast("Usual week saved");
               }}
               onCancel={() => setPanel(null)}
               showToast={showToast}
@@ -1177,6 +969,15 @@ const WeeklyPlan = ({
               onEditChildcare={onEditChildcare}
               showToast={showToast}
             />
+          )}
+
+          {!hasUsualWeek && panel === null && (
+            <div className="wp-issues wp-usual-prompt">
+              <span>Set your usual week once, and every week fills itself in.</span>
+              <button type="button" className="btn" onClick={() => setPanel("usual")}>
+                Set usual week
+              </button>
+            </div>
           )}
 
           {hasUpcomingDays &&
@@ -1275,6 +1076,8 @@ const WeeklyPlan = ({
               const past = date < now;
               const day = dayByDate.get(date);
               const care = careOf(date);
+              const work = workOn(date, day, settings);
+              const weekend = [0, 6].includes(weekdayOf(date));
               const dayEvents = events
                 .filter((e) => e.event_on === date)
                 .sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? ""));
@@ -1290,23 +1093,19 @@ const WeeklyPlan = ({
                     <span>{shortDay(date)}</span>
                     <span className="wp-head-date">{Number(date.slice(8))}</span>
                   </div>
-                  {PARENT_IDS.map((id) => {
-                    const name = settings.parents.find((p) => p.id === id)?.name;
-                    return (
-                      <button key={id} {...cellProps} aria-label={`Plan ${name}'s work on ${formatDay(date)}`}>
-                        <span className="wp-cell-label">{name}</span>
-                        <WorkCell work={day?.work[id]} location={locationOf(day?.work[id]?.location_id)} past={past} />
-                      </button>
-                    );
-                  })}
+                  {settings.parents.map(({ id, name }) => (
+                    <button key={id} {...cellProps} aria-label={`Plan ${name}'s work on ${formatDay(date)}`}>
+                      <span className="wp-cell-label">{name}</span>
+                      <WorkCell work={work[id]} location={locationOf(work[id]?.location_id)} quiet={past || weekend} />
+                    </button>
+                  ))}
                   <button {...cellProps} aria-label={`Childcare on ${formatDay(date)}`}>
                     <span className="wp-cell-label">Childcare</span>
                     <CareCell
                       plan={care}
                       unplanned={childcareUnplanned(date, care, schedules)}
                       past={past}
-                      nameOf={nameOf}
-                      colorOf={colorOf}
+                      people={people}
                     />
                   </button>
                   <button {...cellProps} aria-label={`Plan dinner on ${formatDay(date)}`}>

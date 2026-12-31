@@ -1,0 +1,186 @@
+/* A kid's routine: which days, then a row per step of the day. */
+.kd-kid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.kd-kid-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kd-kid-head .input {
+  flex: 0 1 260px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.kd-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kd-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.kd-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.kd-days .btn-link {
+  margin-left: auto;
+}
+
+.kd-day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 760px;
+}
+
+.kd-stop-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kd-stop {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr) 56px;
+  align-items: end;
+  gap: 8px 10px;
+}
+
+.kd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kd-field .input {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
+
+.kd-remove {
+  padding: 10px 0;
+}
+
+.kd-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.kd-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kd-add-row input.input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.kd-add-row select.input {
+  flex: 0 0 110px;
+}
+
+.kd-who-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kd-who-head .btn-link {
+  padding: 0;
+  font-size: 12px;
+}
+
+/* Someone different on some days: a dropdown per day, on its own line. */
+.kd-field--who {
+  grid-column: 1 / -1;
+}
+
+.kd-who-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 6px;
+}
+
+.kd-who-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kd-who-day .input {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  padding-left: 8px;
+}
+
+.kd-no-trip {
+  align-self: center;
+  padding-top: 18px;
+}
+
+.kd-field--who + .kd-remove {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0;
+}
+
+/* Two lines per step on a phone: when and where, then who takes them. */
+@media (max-width: 600px) {
+  .kd-stop-wrap,
+  .kd-stop--end {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .kd-stop {
+    grid-template-columns: 146px minmax(0, 1fr);
+  }
+
+  .kd-stop:not(.kd-stop--end) .kd-field:nth-child(3),
+  .kd-no-trip {
+    grid-column: 1 / -1;
+  }
+
+  .kd-no-trip {
+    padding-top: 0;
+  }
+
+  .kd-remove {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 2px 0;
+  }
+}

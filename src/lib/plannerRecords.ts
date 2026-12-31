@@ -6,6 +6,7 @@ import {
   LOCATION_KINDS,
   PARENT_IDS,
   type DinnerPlan,
+  type Kid,
   type LocationKind,
   type ParentId,
   type PlanDay,
@@ -22,8 +23,10 @@ import type { ParseResult } from "@/lib/recordStore";
 
 const LOCAL_FILE = "planner";
 const MAX_LOCATIONS = 30;
-const MAX_STANDARD_DAYS = 40;
+// Every change to a usual week keeps the earlier version, so leave plenty of room.
+const MAX_STANDARD_DAYS = 400;
 const MAX_DISHES = 20;
+const MAX_KIDS = 30;
 
 const days = recordStore<PlanDay, PlanDayInput>(LOCAL_FILE, "planner_days");
 const settings = recordStore<PlannerSettings, PlannerSettingsInput>(LOCAL_FILE, "planner_settings");
@@ -110,7 +113,8 @@ const parseSettings = async (body: Record<string, unknown>): Promise<ParseResult
   for (const id of PARENT_IDS) {
     const name = text(rawParents.find((p) => p?.id === id)?.name, 80);
     if (!name) return { ok: false, error: "Enter a name for both parents" };
-    parents.push({ id, name });
+    const person_id = text(rawParents.find((p) => p?.id === id)?.person_id, 80);
+    parents.push({ id, name, ...(person_id ? { person_id } : {}) });
   }
 
   const rawLocations = body.locations;
@@ -125,7 +129,14 @@ const parseSettings = async (body: Record<string, unknown>): Promise<ParseResult
     if (locations.some((l) => l.id === raw.id)) return { ok: false, error: "Invalid location" };
     if (!LOCATION_KINDS.includes(raw.kind as LocationKind)) return { ok: false, error: "Invalid location type" };
     if (!PERSON_COLORS.some((c) => c.hex === raw.color)) return { ok: false, error: "Invalid color" };
-    locations.push({ id: raw.id, name, kind: raw.kind, color: raw.color, archived: raw.archived === true });
+    locations.push({
+      id: raw.id,
+      name,
+      kind: raw.kind,
+      address: text(raw.address, 200),
+      color: raw.color,
+      archived: raw.archived === true,
+    });
   }
 
   const rawStandard = body.standard_days ?? [];
@@ -142,9 +153,41 @@ const parseSettings = async (body: Record<string, unknown>): Promise<ParseResult
     if (typeof work === "string") return { ok: false, error: work };
     // One standard per parent: the first one marked wins.
     const is_default = raw.is_default === true && !standard_days.some((s) => s.parent_id === raw.parent_id && s.is_default);
-    standard_days.push({ id: raw.id, parent_id: raw.parent_id, is_default, work });
+    if (raw.weekdays === undefined && raw.from === undefined) {
+      standard_days.push({ id: raw.id, parent_id: raw.parent_id, is_default, work });
+      continue;
+    }
+    const { weekdays, from } = raw;
+    if (!Array.isArray(weekdays) || weekdays.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
+      return { ok: false, error: "Invalid weekday" };
+    }
+    if (!isRealDate(from)) return { ok: false, error: "A valid start date is required" };
+    const sameWeek = standard_days.filter((s) => s.parent_id === raw.parent_id && s.from === from);
+    if (sameWeek.some((s) => s.weekdays?.some((d) => weekdays.includes(d)))) {
+      return { ok: false, error: "Pick one place for each day" };
+    }
+    standard_days.push({
+      id: raw.id,
+      parent_id: raw.parent_id,
+      is_default,
+      weekdays: [...new Set(weekdays as number[])].sort(),
+      from,
+      work,
+    });
   }
-  return { ok: true, data: { parents, locations, standard_days } };
+  // Left out by forms that don't touch the kids, which leaves them as they were.
+  if (body.kids === undefined) return { ok: true, data: { parents, locations, standard_days } };
+  if (body.kids === null) return { ok: true, data: { parents, locations, standard_days, kids: null } };
+  if (!Array.isArray(body.kids) || body.kids.length > MAX_KIDS) return { ok: false, error: "Invalid kids" };
+  const kids: Kid[] = [];
+  for (const raw of body.kids) {
+    const id = text(raw?.id, 80);
+    const name = text(raw?.name, 80);
+    if (!name) return { ok: false, error: "Enter a name for each kid" };
+    if (!id || kids.some((k) => k.id === id)) return { ok: false, error: "Invalid kids" };
+    kids.push({ id, name, ...(raw.archived === true ? { archived: true } : {}) });
+  }
+  return { ok: true, data: { parents, locations, standard_days, kids } };
 };
 
 export const planDayRoutes = recordRoutes(days, parseDay);

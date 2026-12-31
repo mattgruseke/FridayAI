@@ -1,0 +1,26 @@
+.kids-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--hover);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.kids-now-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kids-now-next {
+  color: var(--muted);
+}
+
+.kids-now-next--open {
+  color: var(--danger);
+}

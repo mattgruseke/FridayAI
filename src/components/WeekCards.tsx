@@ -16,15 +16,18 @@ import type {
 } from "../api/client";
 import {
   addDays,
+  dayLines,
   formatTime,
+  gapLabel,
   gapsIn,
   holidaysOn,
+  lineText,
   planFor,
   startOfWeek,
-  toMinutes,
 } from "../config/familyCalendar";
 import { fromDateString, today } from "../config/homeRecords";
-import { childcareUnplanned, DINNER_PLAN_LABELS, rangeLabel } from "../config/weeklyPlan";
+import { careContext, childcareUnplanned, DINNER_PLAN_LABELS } from "../config/weeklyPlan";
+import KidsNow from "./KidsNow";
 import "./WeekCards.css";
 
 // The next seven days on the Dashboard, three ways: what's on the calendar, who has the
@@ -178,7 +181,13 @@ export const ComingUpCard = ({ week }: { week: WeekData }) => {
 // ── Who has the kids ──
 export const ChildcareCard = ({ week }: { week: WeekData }) => {
   const { start, dates, data, loaded } = week;
-  const personById = useMemo(() => new Map(data.people.map((p) => [p.id, p])), [data.people]);
+  const careOn = (date: string) =>
+    planFor(
+      date,
+      data.schedules,
+      data.overrides,
+      careContext(date, data.planDays.find((d) => d.plan_on === date), data.settings)
+    );
 
   if (!loaded) return <Loading title="Who has the kids" />;
 
@@ -191,12 +200,12 @@ export const ChildcareCard = ({ week }: { week: WeekData }) => {
     </div>
   );
 
-  if (data.people.length === 0 && data.schedules.length === 0) {
+  if (data.schedules.length === 0 && data.overrides.length === 0) {
     return (
       <section className="week-card">
         {head}
         <p className="week-loading">
-          No childcare set up yet. <Link href="/calendar?view=childcare">Add who looks after the kids →</Link>
+          Nothing set up yet. <Link href="/calendar?view=childcare">Say where each kid goes and who takes them →</Link>
           <br />
           No kids at home? Hide this with Customize.
         </p>
@@ -207,8 +216,9 @@ export const ChildcareCard = ({ week }: { week: WeekData }) => {
   return (
     <section className="week-card">
       {head}
+      <KidsNow plan={careOn(start)} people={data.people} />
       {dates.map((date) => {
-        const care = planFor(date, data.schedules, data.overrides);
+        const care = careOn(date);
         const gaps = gapsIn(care);
         const unplanned = childcareUnplanned(date, care, data.schedules);
         return (
@@ -216,21 +226,16 @@ export const ChildcareCard = ({ week }: { week: WeekData }) => {
             <span className="week-day">{dayLabel(date, start)}</span>
             <span className="week-items">
               {care.blocks.length === 0 && gaps.length === 0 && (
-                <span className="week-empty">{unplanned ? "Not set" : "—"}</span>
+                <span className="week-empty">{unplanned ? "Not set" : care.kids.length > 0 ? "Home" : "—"}</span>
               )}
-              {care.blocks.map((block, i) => {
-                const person = personById.get(block.person_id);
-                return (
-                  <span key={i} className="week-item">
-                    <span className="week-dot" style={{ background: person?.color ?? "var(--muted)" }} />
-                    <span className="week-text">{person?.name ?? "Someone"}</span>
-                    <span className="week-time">{rangeLabel(toMinutes(block.start), toMinutes(block.end))}</span>
-                  </span>
-                );
-              })}
+              {dayLines(care, data.people).map((line) => (
+                <span key={line.key} className={`week-handoff${line.trip && !line.trip.who ? " week-gap" : ""}`}>
+                  <span className="week-time">{formatTime(line.time)}</span> {lineText(line, data.people)}
+                </span>
+              ))}
               {gaps.map((gap) => (
-                <span key={`gap-${gap.start}`} className="week-item week-gap">
-                  Nobody {rangeLabel(gap.start, gap.end)}
+                <span key={`gap-${gap.who}-${gap.start}`} className="week-item week-gap">
+                  {gapLabel(gap)}
                 </span>
               ))}
             </span>

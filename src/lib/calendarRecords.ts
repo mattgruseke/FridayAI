@@ -4,6 +4,7 @@
 import { blocksProblem, isValidTime, normalizeTime, PERSON_COLORS } from "@/config/familyCalendar";
 import { isRealDate, recordRoutes, recordStore, text } from "@/lib/recordStore";
 import type { ParseResult } from "@/lib/recordStore";
+import { BUS } from "@/api/client";
 import type {
   CalendarEvent,
   CalendarEventInput,
@@ -45,14 +46,28 @@ const parsePerson = async (body: Record<string, unknown>): Promise<ParseResult<C
   const name = text(body.name, 80);
   if (!name) return { ok: false, error: "A name is required" };
   if (!PERSON_COLORS.some((c) => c.hex === body.color)) return { ok: false, error: "Invalid color" };
-  return { ok: true, data: { name, color: body.color as string, archived: body.archived === true } };
+  const kind = body.kind === "person" || body.kind === "place" ? { kind: body.kind as "person" | "place" } : {};
+  return { ok: true, data: { name, color: body.color as string, archived: body.archived === true, ...kind } };
 };
 
 const parseBlocks = async (value: unknown, userId: string): Promise<ChildcareBlock[] | string> => {
   if (!Array.isArray(value) || value.length > 200) return "Invalid time blocks";
   const known = (await people.list(userId)).map((p) => p.id);
   if (value.some((b) => !known.includes(b?.person_id))) return "Pick who's covering each time block";
-  return value.map((b) => ({ person_id: b.person_id, start: b.start, end: b.end }));
+  const validHandoff = (who: unknown) => who == null || who === BUS || known.includes(who as string);
+  if (value.some((b) => !validHandoff(b.takes) || !validHandoff(b.brings))) return "Pick who's taking them";
+  return value.map((b) => {
+    const kid_id = text(b.kid_id, 80);
+    return {
+      person_id: b.person_id,
+      start: b.start,
+      end: b.end,
+      ...(kid_id ? { kid_id } : {}),
+      ...(b.at === "home" || b.at === "away" ? { at: b.at as "home" | "away" } : {}),
+      ...(b.takes ? { takes: b.takes } : {}),
+      ...(b.brings ? { brings: b.brings } : {}),
+    };
+  });
 };
 
 const parseSchedule = async (

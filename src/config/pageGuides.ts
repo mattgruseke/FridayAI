@@ -26,7 +26,7 @@ export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = 
   },
   calendar: {
     lead: "Your household's week in one place.",
-    body: "Weekly plan is where you both say where you're working, when you're home and what's for dinner, and it flags anything that doesn't add up. Childcare is who has the kids and when. Events holds appointments and plans, plus your Google Calendar if you link it.",
+    body: "Set your usual week once and Weekly plan fills itself in: where you're each working, when you're home, and what's for dinner. Tap any day that's different. Childcare is where each kid goes, who takes them and who picks them up. Events holds appointments and plans, plus your Google Calendar if you link it.",
   },
   tasks: {
     lead: "Things to get done.",

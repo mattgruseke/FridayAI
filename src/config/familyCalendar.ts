@@ -1,5 +1,6 @@
 // Shared options and date logic for the family calendar page.
 
+import { BUS } from "@/api/client";
 import type {
   ChildcareBlock,
   ChildcareOverride,
@@ -7,6 +8,7 @@ import type {
   ChildcareSchedule,
   Item,
   ItemStatus,
+  Kid,
 } from "@/api/client";
 import { fromDateString, toDateString } from "./homeRecords";
 
@@ -34,7 +36,8 @@ export const FEED_COLORS = PERSON_COLORS.slice(1).map((c) => c.hex);
 export const inkFor = (hex: string) => PERSON_COLORS.find((c) => c.hex === hex)?.ink ?? "#FFFFFF";
 
 // Offered when adding who looks after the kids, after the two parents' own names.
-export const SUGGESTED_PEOPLE = ["Both of us", "Nanny", "Preschool", "My mom", "Mother-in-law"];
+export const SUGGESTED_PEOPLE = ["Nanny", "Babysitter", "Grandma", "Grandpa"];
+export const SUGGESTED_PLACES = ["School", "Preschool", "Daycare", "After-school care"];
 
 export const DEFAULT_COVERAGE = { start: "07:00", end: "18:00", days: [1, 2, 3, 4, 5] };
 
@@ -225,22 +228,31 @@ export const holidaysOn = (date: string) =>
 
 // ─── Childcare ─────────────────────────────────────────────────────────────
 
-// Why a list of blocks can't be saved, or null if it's fine.
+// Why a list of blocks can't be saved, or null if it's fine. Two kids can be in
+// different places at once, but one kid can't.
 export const blocksProblem = (blocks: ChildcareBlock[]) => {
-  const sorted = [...blocks].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
-  for (const [i, block] of sorted.entries()) {
+  const lastEnd = new Map<string, number>();
+  for (const block of [...blocks].sort((a, b) => toMinutes(a.start) - toMinutes(b.start))) {
     if (!block.person_id) return "Pick who's covering each time block";
     if (!isValidTime(block.start) || !isValidTime(block.end)) return "Enter a start and end time for each block";
     if (toMinutes(block.start) >= toMinutes(block.end)) return "Each block has to end after it starts";
-    if (i > 0 && toMinutes(block.start) < toMinutes(sorted[i - 1].end)) return "Time blocks can't overlap";
+    const kid = block.kid_id ?? "";
+    if (toMinutes(block.start) < (lastEnd.get(kid) ?? 0)) return "Time blocks can't overlap";
+    lastEnd.set(kid, toMinutes(block.end));
   }
   return null;
 };
 
-export type DayPlan = {
+export type Range = { start: number; end: number };
+
+// What a day's childcare is judged against: the kids, and when a parent is free anyway.
+// parentIds are the parents' own childcare entries.
+export type CareContext = { kids: Kid[]; free: Range[]; parentIds: string[] };
+
+export type DayPlan = CareContext & {
   blocks: ChildcareBlock[];
   // The hours that need someone, or null when the day doesn't count toward gaps.
-  coverage: { start: number; end: number } | null;
+  coverage: Range | null;
   override: ChildcareOverride | null;
 };
 
@@ -254,19 +266,19 @@ export const scheduleOn = (date: string, schedules: ChildcareSchedule[]) =>
 export const planFor = (
   date: string,
   schedules: ChildcareSchedule[],
-  overrides: ChildcareOverride[]
+  overrides: ChildcareOverride[],
+  { kids, free, parentIds }: CareContext = { kids: [], free: [], parentIds: [] }
 ): DayPlan => {
   const weekday = weekdayOf(date);
   const schedule = scheduleOn(date, schedules);
   const override = overrides.find((o) => o.on_date === date) ?? null;
-  const blocks = override
+  const blocks: ChildcareBlock[] = override
     ? override.blocks
-    : (schedule?.blocks.filter((b) => b.weekday === weekday) ?? []).map(({ person_id, start, end }) => ({
-        person_id,
-        start,
-        end,
-      }));
+    : (schedule?.blocks.filter((b) => b.weekday === weekday) ?? []).map(({ weekday: _, ...block }) => block);
   return {
+    kids,
+    free,
+    parentIds,
     blocks: [...blocks].sort((a, b) => toMinutes(a.start) - toMinutes(b.start)),
     coverage:
       schedule && schedule.coverage_days.includes(weekday)
@@ -276,33 +288,203 @@ export const planFor = (
   };
 };
 
-export type Gap = { start: number; end: number };
+export const blocksForKid = (blocks: ChildcareBlock[], kidId: string) =>
+  blocks.filter((b) => !b.kid_id || b.kid_id === kidId);
 
-// The stretches of a day's coverage hours that nobody's assigned to.
-export const gapsIn = ({ blocks, coverage }: DayPlan): Gap[] => {
-  if (!coverage) return [];
-  const gaps: Gap[] = [];
-  let cursor = coverage.start;
-  for (const block of blocks) {
-    const start = toMinutes(block.start);
-    const end = toMinutes(block.end);
-    if (start > cursor) gaps.push({ start: cursor, end: Math.min(start, coverage.end) });
-    cursor = Math.max(cursor, end);
-    if (cursor >= coverage.end) break;
+export const joinNames = (names: string[]) =>
+  names.length < 3 ? names.join(" & ") : `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+
+// The day split by kid, with kids who have the same day together. Before any kids are
+// named it's one group with no names. Kids since removed only show on days they were in.
+export type KidGroup = { key: string; names: string[]; blocks: ChildcareBlock[] };
+
+export const kidGroups = ({ kids, blocks }: Pick<DayPlan, "kids" | "blocks">): KidGroup[] => {
+  const shown = kids.filter((k) => !k.archived || blocks.some((b) => b.kid_id === k.id));
+  if (shown.length === 0) return [{ key: "all", names: [], blocks }];
+  const groups = new Map<string, KidGroup>();
+  for (const kid of shown) {
+    const own = blocksForKid(blocks, kid.id);
+    const same = JSON.stringify(own.map((b) => [b.person_id, b.start, b.end, b.at ?? null, b.takes ?? null, b.brings ?? null]));
+    const group = groups.get(same);
+    if (group) group.names.push(kid.name);
+    else groups.set(same, { key: kid.id, names: [kid.name], blocks: own });
   }
-  if (cursor < coverage.end) gaps.push({ start: cursor, end: coverage.end });
-  return gaps.filter((g) => g.end > g.start);
+  return [...groups.values()];
 };
+
+export type Gap = Range & { who: string };
+
+// The stretches of a day's coverage hours when a kid has nobody booked and neither
+// parent is free. A parent who picks them up has them from then until the next stop.
+export const gapsIn = (plan: DayPlan): Gap[] => {
+  const { coverage, free, parentIds } = plan;
+  if (!coverage) return [];
+  return kidGroups(plan).flatMap(({ names, blocks }) => {
+    const covered = [
+      ...blocks.map((b, i) => ({
+        start: toMinutes(b.start),
+        end:
+          b.brings && parentIds.includes(b.brings)
+            ? toMinutes(blocks[i + 1]?.start ?? "23:59")
+            : toMinutes(b.end),
+      })),
+      ...free,
+    ].sort((a, b) => a.start - b.start);
+    const gaps: Gap[] = [];
+    const who = joinNames(names);
+    let cursor = coverage.start;
+    for (const { start, end } of covered) {
+      if (start >= coverage.end) break;
+      if (start > cursor) gaps.push({ start: cursor, end: start, who });
+      cursor = Math.max(cursor, end);
+    }
+    if (cursor < coverage.end) gaps.push({ start: cursor, end: coverage.end, who });
+    return gaps;
+  });
+};
+
+// "Nobody for Milo 3:00 PM–5:00 PM"
+export const gapLabel = ({ start, end, who }: Gap) =>
+  `${who ? `Nobody for ${who}` : "Gap"} ${formatTime(fromMinutes(start))}–${formatTime(fromMinutes(end))}`;
 
 export const gapMinutes = (gaps: Gap[]) => gaps.reduce((sum, g) => sum + g.end - g.start, 0);
 
-// Minutes per person over a set of days.
+// ─── Where each kid is, and who gets them there ────────────────────────────
+
+// People added before places were told apart go by their name.
+export const isPlace = (person: Pick<ChildcarePerson, "name" | "kind">) =>
+  person.kind ? person.kind === "place" : /school|day ?care|camp|kindergarten/i.test(person.name);
+
+// Is this stop at your own house? Blocks saved before that was asked are worked out:
+// a parent's always is, and so is a helper who comes over or brings them back.
+export const isAtHome = (block: ChildcareBlock, person: ChildcarePerson | undefined, parentIds: string[]) => {
+  if (block.at) return block.at === "home";
+  if (person && isPlace(person)) return false;
+  return !block.takes || block.takes === block.person_id || parentIds.includes(block.person_id);
+};
+
+// "Grandma's", or a name that already reads as a place, like "Mom's house"
+export const theirPlace = (name: string) => (/['’]s\b/.test(name) ? name : `${name}'s`);
+
+export const whereLabel = (block: ChildcareBlock, person: ChildcarePerson | undefined, parentIds: string[]) => {
+  const name = person?.name ?? "Unknown";
+  if (isAtHome(block, person, parentIds)) return `Home with ${name}`;
+  return person && isPlace(person) ? name : theirPlace(name);
+};
+
+// One line of a day. A trip has the blocks it comes from, so changing who does it
+// changes just those; `who` is null when nobody's down for it yet.
+export type DayLine = {
+  key: string;
+  time: string;
+  kids: string;
+  text: string; // what happens, without who: "takes Milo to Preschool"
+  // Where it starts comes from the stop before, so nobody has to enter it.
+  trip: { who: string | null; route: string; from: { block: ChildcareBlock; side: "takes" | "brings" }[] } | null;
+};
+
+export const dayLines = (plan: Pick<DayPlan, "kids" | "blocks" | "parentIds">, people: ChildcarePerson[]): DayLine[] => {
+  const personOf = (id: string) => people.find((p) => p.id === id);
+  const shown = plan.kids.filter((k) => !k.archived || plan.blocks.some((b) => b.kid_id === k.id));
+  const lines = new Map<string, { time: string; who: string | null; route: string | null; say: (kids: string) => string; kids: string[]; from: NonNullable<DayLine["trip"]>["from"] }>();
+
+  for (const kid of shown.length > 0 ? shown : [{ id: "", name: "the kids" }]) {
+    const blocks = kid.id ? blocksForKid(plan.blocks, kid.id) : plan.blocks;
+    const add = (
+      time: string,
+      route: string | null,
+      say: (kids: string) => string,
+      who: string | null = null,
+      source?: { block: ChildcareBlock; side: "takes" | "brings" }
+    ) => {
+      const key = `${time}|${who ?? ""}|${route ?? ""}|${say("")}`;
+      const line = lines.get(key) ?? { time, who, route, say, kids: [], from: [] };
+      line.kids.push(kid.name);
+      if (source) line.from.push(source);
+      lines.set(key, line);
+    };
+
+    blocks.forEach((block, i) => {
+      const person = personOf(block.person_id);
+      const home = isAtHome(block, person, plan.parentIds);
+      const before = blocks[i - 1];
+      const wasAway = !!before && before.end === block.start && !isAtHome(before, personOf(before.person_id), plan.parentIds);
+      // Schedules from before kids were named never said who, so that isn't asked of them.
+      const asks = !!block.kid_id;
+      const until = formatTime(block.end);
+
+      if (home && !wasAway) {
+        add(block.start, null, (kids) => `${kids} home with ${person?.name ?? "someone"} until ${until}`);
+      } else if (block.takes || asks) {
+        const name = person?.name ?? "someone";
+        const say = !home
+          ? (kids: string) => `takes ${kids} to ${whereLabel(block, person, plan.parentIds)}`
+          : block.takes === block.person_id
+            ? (kids: string) => `brings ${kids} home, stays until ${until}`
+            : (kids: string) => `brings ${kids} home to ${name}, there until ${until}`;
+        const start = wasAway ? whereLabel(before, personOf(before.person_id), plan.parentIds) : "Home";
+        add(block.start, `${start} → ${whereLabel(block, person, plan.parentIds)}`, say, block.takes ?? null, { block, side: "takes" });
+      } else {
+        add(block.start, null, (kids) => `${kids} at ${whereLabel(block, person, plan.parentIds)} until ${until}`);
+      }
+
+      const next = blocks[i + 1];
+      if (!home && next?.start !== block.end && (block.brings || asks)) {
+        add(block.end, `${whereLabel(block, person, plan.parentIds)} → Home`, (kids) => `brings ${kids} home`, block.brings ?? null, { block, side: "brings" });
+      }
+    });
+  }
+
+  return [...lines.entries()]
+    .sort(([, a], [, b]) => toMinutes(a.time) - toMinutes(b.time))
+    .map(([key, { time, who, route, say, kids, from }]) => ({
+      key,
+      time,
+      kids: joinNames(kids),
+      text: say(joinNames(kids)),
+      trip: route ? { who, route, from } : null,
+    }));
+};
+
+export const moverName = (who: string, people: ChildcarePerson[]) =>
+  who === BUS ? "The bus" : (people.find((p) => p.id === who)?.name ?? "Someone");
+
+// "Alex takes Milo to Grandma's", or "Who takes Milo to Preschool?"
+export const lineText = ({ text, trip }: DayLine, people: ChildcarePerson[]) =>
+  !trip ? text : trip.who ? `${moverName(trip.who, people)} ${text}` : `Who ${text}?`;
+
+// Where each kid is at a time of day, and what happens next, going by the plan.
+export const whereNow = (
+  plan: DayPlan,
+  people: ChildcarePerson[],
+  minutes: number
+): { key: string; names: string; where: string; next: DayLine | null }[] => {
+  const lines = dayLines(plan, people);
+  return kidGroups(plan)
+    .filter((g) => g.names.length > 0 && g.blocks.length > 0)
+    .map(({ key, names, blocks }) => {
+      const block = blocks.find((b) => toMinutes(b.start) <= minutes && minutes < toMinutes(b.end));
+      const person = block && people.find((p) => p.id === block.person_id);
+      const label = block ? whereLabel(block, person, plan.parentIds) : "Home";
+      const at = !block || isAtHome(block, person, plan.parentIds) ? label.replace(/^Home/, "home") : `at ${label}`;
+      const next = lines.find(
+        (l) => toMinutes(l.time) > minutes && l.trip?.from.some((f) => blocks.includes(f.block))
+      );
+      return { key, names: joinNames(names), where: at, next: next ?? null };
+    });
+};
+
+// Minutes per person over a set of days. Watching two kids at once counts once.
 export const minutesByPerson = (plans: DayPlan[]) => {
   const totals = new Map<string, number>();
   for (const { blocks } of plans) {
+    const countedTo = new Map<string, number>();
     for (const block of blocks) {
-      const minutes = toMinutes(block.end) - toMinutes(block.start);
-      totals.set(block.person_id, (totals.get(block.person_id) ?? 0) + minutes);
+      const end = toMinutes(block.end);
+      const start = Math.max(toMinutes(block.start), countedTo.get(block.person_id) ?? 0);
+      if (end <= start) continue;
+      totals.set(block.person_id, (totals.get(block.person_id) ?? 0) + end - start);
+      countedTo.set(block.person_id, end);
     }
   }
   return totals;

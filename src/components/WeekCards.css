@@ -111,3 +111,8 @@
 .week-row--single {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Who has the kids: a line per trip. */
+.week-handoff {
+  width: 100%;
+}

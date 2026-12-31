@@ -5,6 +5,16 @@ export type Release = { date: string; items: { title: string; body: string }[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    date: "2026-12-30",
+    items: [
+      { title: "Your week fills itself in", body: "Calendar → Usual week: tap where each of you works on each day, once. Every week fills in from there, and you only change the days that are different." },
+      { title: "More than one place to work", body: "Add an office, a coworking space or a relative's house, name each one, and give it its own leave and home times." },
+      { title: "Each kid's day, trip by trip", body: "Childcare now tracks where each kid is and who takes them and brings them home. Pick someone different for some weekdays, or switch the name on the schedule for one day." },
+      { title: "Where are the kids right now?", body: "The Dashboard says where each kid is, going by your plan, and who's getting them next." },
+      { title: "Better warnings", body: "Friday points out a trip nobody's down for, a drop-off that clashes with work, and time when nobody has the kids." },
+    ],
+  },
+  {
     date: "2026-12-29",
     items: [
       { title: "Every page explains itself", body: "A short note at the top of each page says what it's for and how to use it. Close it with ✕, and bring it back with \"What's this page for?\"" },

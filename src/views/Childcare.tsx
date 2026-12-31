@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import api from "../api/client";
 import type {
@@ -9,11 +9,19 @@ import type {
   ChildcarePerson,
   ChildcareSchedule,
   ChildcareScheduleInput,
+  Kid,
+  PlanDay,
+  PlannerParent,
+  PlannerSettings,
+  PlannerSettingsInput,
 } from "../api/client";
+import { AddPerson, KidDayFields, KidRoutineFields, MoverOptions } from "../components/KidDayFields";
+import KidsNow from "../components/KidsNow";
 import {
   addDays,
   addMonthsToMonth,
-  blocksProblem,
+  blocksForKid,
+  dayLines,
   datesInMonth,
   DEFAULT_COVERAGE,
   formatDay,
@@ -21,11 +29,15 @@ import {
   formatMonth,
   formatTime,
   fromMinutes,
+  gapLabel,
   gapMinutes,
   gapsIn,
   inkFor,
+  joinNames,
+  kidGroups,
   minutesByPerson,
   monthGrid,
+  moverName,
   nextPersonColor,
   normalizeTime,
   PERSON_COLORS,
@@ -33,15 +45,31 @@ import {
   scheduleOn,
   startOfMonth,
   startOfWeek,
-  SUGGESTED_PEOPLE,
   toMinutes,
   WEEK_ORDER,
   weekdayOf,
   WEEKDAYS,
+  whereLabel,
 } from "../config/familyCalendar";
-import type { DayPlan } from "../config/familyCalendar";
+import type { DayLine, DayPlan, KidGroup } from "../config/familyCalendar";
 import { formatDate, today } from "../config/homeRecords";
+import {
+  emptyKidDay,
+  fromKidDay,
+  fromRoutine,
+  kidDayProblem,
+  parentPersonIds,
+  parentToken,
+  personOptions,
+  personForParent,
+  routineProblem,
+  toKidDay,
+  toRoutine,
+  weekdaysLabel,
+} from "../config/kidRoutine";
+import type { KidDay, RoutineGroup } from "../config/kidRoutine";
 import { memberFirstNames } from "../config/membership";
+import { careContext, defaultPlannerSettings } from "../config/weeklyPlan";
 import { getErrorMessage } from "../lib/errors";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
@@ -56,108 +84,70 @@ const clockLabel = (minutes: number) => {
 const rangeLabel = (start: number, end: number) =>
   `${formatTime(fromMinutes(start))}–${formatTime(fromMinutes(end))}`;
 
-// ─── Editing time blocks ───────────────────────────────────────────────────
+// ─── The kids' routines ────────────────────────────────────────────────────
 
-const BlockRows = ({
-  blocks,
-  people,
-  dayLabel,
-  defaultStart,
-  defaultEnd,
-  onChange,
-}: {
-  blocks: ChildcareBlock[];
-  people: ChildcarePerson[];
-  dayLabel: string;
-  defaultStart: string;
-  defaultEnd: string;
-  onChange: (blocks: ChildcareBlock[]) => void;
-}) => {
-  const update = (index: number, change: Partial<ChildcareBlock>) =>
-    onChange(blocks.map((b, i) => (i === index ? { ...b, ...change } : b)));
+type KidDraft = { kid: Kid; groups: RoutineGroup[] };
 
-  const addBlock = () => {
-    const start = blocks.at(-1)?.end ?? defaultStart;
-    const end = start < defaultEnd ? defaultEnd : "23:59";
-    onChange([...blocks, { person_id: "", start, end }]);
-  };
-
-  return (
-    <>
-      {blocks.map((block, index) => (
-        <div key={index} className="fc-block-row">
-          <select
-            className="input"
-            aria-label={`${dayLabel}: who's covering block ${index + 1}`}
-            value={block.person_id}
-            onChange={(e) => update(index, { person_id: e.target.value })}
-          >
-            <option value="">Who?</option>
-            {people
-              .filter((p) => !p.archived || p.id === block.person_id)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-          </select>
-          <input
-            className="input"
-            type="time"
-            aria-label={`${dayLabel}: block ${index + 1} start`}
-            value={block.start}
-            onChange={(e) => update(index, { start: e.target.value })}
-          />
-          <span className="muted">to</span>
-          <input
-            className="input"
-            type="time"
-            aria-label={`${dayLabel}: block ${index + 1} end`}
-            value={block.end}
-            onChange={(e) => update(index, { end: e.target.value })}
-          />
-          <button
-            type="button"
-            className="btn-link btn-link--danger"
-            aria-label={`${dayLabel}: remove block ${index + 1}`}
-            onClick={() => onChange(blocks.filter((_, i) => i !== index))}
-          >
-            remove
-          </button>
-        </div>
-      ))}
-      <button type="button" className="btn-link fc-add-block" onClick={addBlock}>
-        + add time block
-      </button>
-    </>
-  );
+// Swaps any parent who isn't a childcare person yet for a real entry, and links each
+// parent to theirs.
+const saveParents = async (
+  parents: PlannerParent[],
+  people: ChildcarePerson[],
+  used: (string | null | undefined)[],
+  onPersonAdded: (person: ChildcarePerson) => void
+) => {
+  const ids = new Map<string, string>();
+  const linked: PlannerParent[] = [];
+  let known = people;
+  for (const parent of parents) {
+    let person = personForParent(parent, known);
+    if (!person && used.includes(parentToken(parent.id))) {
+      person = await api.calendar.people.create({
+        name: parent.name,
+        color: nextPersonColor(known),
+        archived: false,
+        kind: "person",
+      });
+      known = [...known, person];
+      onPersonAdded(person);
+    }
+    if (person) ids.set(parentToken(parent.id), person.id);
+    linked.push(person ? { ...parent, person_id: person.id } : parent);
+  }
+  const real = <B extends ChildcareBlock>(block: B): B => ({
+    ...block,
+    person_id: ids.get(block.person_id) ?? block.person_id,
+    ...(block.takes ? { takes: ids.get(block.takes) ?? block.takes } : {}),
+    ...(block.brings ? { brings: ids.get(block.brings) ?? block.brings } : {}),
+  });
+  return { parents: linked, real };
 };
 
-const WeekEditor = ({
+const RoutinePanel = ({
   schedule,
-  people,
-  isFirst,
   schedules,
+  people,
+  settings,
+  startFrom,
+  onPersonAdded,
   onSaved,
   onCancel,
   showToast,
 }: {
   schedule: ChildcareSchedule | null;
-  people: ChildcarePerson[];
-  isFirst: boolean;
   schedules: ChildcareSchedule[];
-  onSaved: (saved: ChildcareSchedule) => void;
+  people: ChildcarePerson[];
+  settings: PlannerSettings | PlannerSettingsInput;
+  startFrom: string;
+  onPersonAdded: (person: ChildcarePerson) => void;
+  onSaved: (schedule: ChildcareSchedule | null, settings: PlannerSettings) => void;
   onCancel: () => void;
   showToast: ShowToast;
 }) => {
-  const now = today();
-  const [days, setDays] = useState<ChildcareBlock[][]>(() =>
-    WEEKDAYS.map((_, weekday) =>
-      (schedule?.blocks ?? [])
-        .filter((b) => b.weekday === weekday)
-        .sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
-        .map(({ person_id, start, end }) => ({ person_id, start, end }))
-    )
+  const [drafts, setDrafts] = useState<KidDraft[]>(() =>
+    (settings.kids ?? [])
+      .filter((k) => !k.archived)
+      .map((kid) => ({ kid, groups: toRoutine(schedule?.blocks ?? [], kid.id, people, parentPersonIds(settings.parents, people)) }))
   );
   const [coverageStart, setCoverageStart] = useState(
     schedule ? normalizeTime(schedule.coverage_start) : DEFAULT_COVERAGE.start
@@ -166,38 +156,86 @@ const WeekEditor = ({
     schedule ? normalizeTime(schedule.coverage_end) : DEFAULT_COVERAGE.end
   );
   const [coverageDays, setCoverageDays] = useState(schedule?.coverage_days ?? DEFAULT_COVERAGE.days);
-  // A first schedule covers this whole week; a change starts today, so past days
-  // keep what really happened.
-  const [effectiveFrom, setEffectiveFrom] = useState(isFirst ? startOfWeek(now) : now);
+  const [effectiveFrom, setEffectiveFrom] = useState(startFrom);
+  const [newKid, setNewKid] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const addKid = () => {
+    const name = newKid.trim();
+    if (!name) return;
+    const kid = { id: crypto.randomUUID(), name };
+    // The first kid named takes on whatever the shared schedule had.
+    setDrafts((prev) => [...prev, { kid, groups: toRoutine(schedule?.blocks ?? [], kid.id, people, parentPersonIds(settings.parents, people)) }]);
+    setNewKid("");
+  };
+
+  const updateDraft = (id: string, change: Partial<KidDraft>) =>
+    setDrafts((prev) => prev.map((d) => (d.kid.id === id ? { ...d, ...change } : d)));
+
+  const nextChange = schedules
+    .map((s) => s.effective_from)
+    .filter((d) => d > effectiveFrom)
+    .sort()[0];
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    for (const [weekday, blocks] of days.entries()) {
-      const problem = blocksProblem(blocks);
+    if (newKid.trim()) {
+      showToast(`Tap Add to add ${newKid.trim()} first`, "error");
+      return;
+    }
+    for (const { kid, groups } of drafts) {
+      const problem = routineProblem(groups);
       if (problem) {
-        showToast(`${WEEKDAYS[weekday]}: ${problem}`, "error");
+        showToast(`${kid.name}: ${problem}`, "error");
         return;
       }
     }
     if (coverageStart >= coverageEnd) {
-      showToast("Coverage hours have to end after they start", "error");
+      showToast("The hours they need someone have to end after they start", "error");
       return;
     }
-    const input: ChildcareScheduleInput = {
-      effective_from: effectiveFrom,
-      coverage_start: coverageStart,
-      coverage_end: coverageEnd,
-      coverage_days: coverageDays,
-      blocks: days.flatMap((blocks, weekday) => blocks.map((b) => ({ ...b, weekday }))),
-    };
-    const sameDate = schedules.find((s) => s.effective_from === effectiveFrom);
     setSaving(true);
     try {
+      const blocks = drafts.flatMap(({ kid, groups }) => fromRoutine(groups, kid.id));
+      const { parents, real } = await saveParents(
+        settings.parents,
+        people,
+        blocks.flatMap((b) => [b.person_id, b.takes, b.brings]),
+        onPersonAdded
+      );
+      // Kids taken off the list keep their name for the days they were on.
+      const removed = (settings.kids ?? [])
+        .filter((k) => !drafts.some((d) => d.kid.id === k.id))
+        .map((k) => ({ ...k, archived: true }));
+      const settingsInput: PlannerSettingsInput = {
+        parents,
+        locations: settings.locations,
+        standard_days: settings.standard_days ?? [],
+        kids: [...drafts.map((d) => d.kid), ...removed],
+      };
+      const savedSettings =
+        "id" in settings
+          ? await api.planner.settings.update(settings.id, settingsInput)
+          : await api.planner.settings.create(settingsInput);
+
+      // With nothing planned before or now, there's no schedule to save.
+      if (blocks.length === 0 && schedules.length === 0) {
+        onSaved(null, savedSettings);
+        return;
+      }
+      const input: ChildcareScheduleInput = {
+        effective_from: effectiveFrom,
+        coverage_start: coverageStart,
+        coverage_end: coverageEnd,
+        coverage_days: drafts.length > 0 ? coverageDays : [],
+        blocks: blocks.map(real),
+      };
+      const sameDate = schedules.find((s) => s.effective_from === effectiveFrom);
       onSaved(
         sameDate
           ? await api.calendar.schedules.update(sameDate.id, input)
-          : await api.calendar.schedules.create(input)
+          : await api.calendar.schedules.create(input),
+        savedSettings
       );
     } catch (err) {
       showToast(getErrorMessage(err), "error");
@@ -207,74 +245,118 @@ const WeekEditor = ({
 
   return (
     <form className="fc-editor" onSubmit={handleSubmit}>
-      <div className="fc-subhead">Normal week</div>
-      {WEEK_ORDER.map((weekday) => (
-        <div key={weekday} className="fc-editor-day">
-          <div className="fc-editor-day-head">
-            <span className="record-label">{WEEKDAYS[weekday]}</span>
-            {weekday === 1 && days[1].length > 0 && (
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() =>
-                  setDays((prev) => prev.map((blocks, d) => (d >= 2 && d <= 5 ? prev[1].map((b) => ({ ...b })) : blocks)))
-                }
-              >
-                copy to Tue–Fri
-              </button>
-            )}
+      <div className="fc-title wp-editor-title">Kids&apos; usual week</div>
+      <p className="item-meta fc-help">
+        For each kid: where they are through the day, and who gets them there. If it&apos;s a different person on some days,
+        tap varies by day. For a one-off, switch the name right on the schedule.
+      </p>
+
+      {drafts.map(({ kid, groups }) => (
+        <div key={kid.id} className="kd-kid">
+          <div className="kd-kid-head">
+            <input
+              className="input"
+              type="text"
+              required
+              maxLength={80}
+              aria-label="Kid's name"
+              value={kid.name}
+              onChange={(e) => updateDraft(kid.id, { kid: { ...kid, name: e.target.value } })}
+            />
+            <button
+              type="button"
+              className="btn-link btn-link--danger"
+              aria-label={`Remove ${kid.name}`}
+              onClick={() => setDrafts((prev) => prev.filter((d) => d.kid.id !== kid.id))}
+            >
+              remove
+            </button>
           </div>
-          <BlockRows
-            blocks={days[weekday]}
+          <KidRoutineFields
+            kidName={kid.name || "them"}
+            groups={groups}
+            onChange={(next) => updateDraft(kid.id, { groups: next })}
+            copyFrom={drafts
+              .filter((d) => d.kid.id !== kid.id && d.groups.length > 0)
+              .map((d) => ({ name: d.kid.name, groups: d.groups }))}
             people={people}
-            dayLabel={WEEKDAYS[weekday]}
-            defaultStart={coverageStart}
-            defaultEnd={coverageEnd}
-            onChange={(blocks) => setDays((prev) => prev.map((b, d) => (d === weekday ? blocks : b)))}
+            parents={settings.parents}
+            onPersonAdded={onPersonAdded}
+            showToast={showToast}
           />
         </div>
       ))}
 
-      <div className="fc-subhead">Hours that need coverage</div>
-      <p className="item-meta fc-help">
-        Uncovered time in these hours shows up as a gap. Evenings and other days won&apos;t.
-      </p>
-      <div className="fc-coverage">
-        <Field label="From">
-          <input className="input" type="time" required value={coverageStart} onChange={(e) => setCoverageStart(e.target.value)} />
-        </Field>
-        <Field label="To">
-          <input className="input" type="time" required value={coverageEnd} onChange={(e) => setCoverageEnd(e.target.value)} />
-        </Field>
-      </div>
-      <div className="fc-coverage-days" role="group" aria-label="Days that need coverage">
-        {WEEK_ORDER.map((weekday) => (
-          <label key={weekday} className="fc-check">
-            <input
-              type="checkbox"
-              checked={coverageDays.includes(weekday)}
-              onChange={(e) =>
-                setCoverageDays((prev) =>
-                  e.target.checked ? [...prev, weekday].sort() : prev.filter((d) => d !== weekday)
-                )
-              }
-            />
-            {WEEKDAYS[weekday].slice(0, 3)}
-          </label>
-        ))}
+      <div className="fc-person-add">
+        <input
+          className="input"
+          type="text"
+          maxLength={80}
+          value={newKid}
+          placeholder={drafts.length > 0 ? "Another kid's name" : "Your kid's name"}
+          aria-label="New kid's name"
+          onChange={(e) => setNewKid(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            addKid();
+          }}
+        />
+        <button type="button" className="record-secondary" disabled={!newKid.trim()} onClick={addKid}>
+          Add
+        </button>
       </div>
 
-      <div className="fc-subhead">Applies from</div>
-      <p className="item-meta fc-help">Days before this date keep the schedule they had, so your totals stay accurate.</p>
+      <details className="uw-details">
+        <summary>
+          Hours they need someone
+          <span className="item-meta">
+            {" "}
+            · {weekdaysLabel(coverageDays)} {formatTime(coverageStart || "00:00")}–{formatTime(coverageEnd || "00:00")}
+          </span>
+        </summary>
+        <p className="item-meta">
+          If nobody has them in these hours and neither of you is off or home from work, it shows as a gap.
+        </p>
+        <div className="fc-coverage">
+          <Field label="From">
+            <input className="input" type="time" required value={coverageStart} onChange={(e) => setCoverageStart(e.target.value)} />
+          </Field>
+          <Field label="To">
+            <input className="input" type="time" required value={coverageEnd} onChange={(e) => setCoverageEnd(e.target.value)} />
+          </Field>
+        </div>
+        <div className="fc-coverage-days" role="group" aria-label="Days they need someone">
+          {WEEK_ORDER.map((weekday) => (
+            <label key={weekday} className="fc-check">
+              <input
+                type="checkbox"
+                checked={coverageDays.includes(weekday)}
+                onChange={(e) =>
+                  setCoverageDays((prev) =>
+                    e.target.checked ? [...prev, weekday].sort() : prev.filter((d) => d !== weekday)
+                  )
+                }
+              />
+              {WEEKDAYS[weekday].slice(0, 3)}
+            </label>
+          ))}
+        </div>
+      </details>
+
       <div className="fc-coverage">
-        <Field label="Start date">
+        <Field label="Starting">
           <input className="input" type="date" required value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
         </Field>
       </div>
+      <p className="item-meta">
+        Days before this keep the schedule they had.
+        {nextChange && ` You already have a change starting ${formatDate(nextChange)}, which takes over then.`}
+      </p>
 
       <div className="record-actions">
         <button className="btn" type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save normal week"}
+          {saving ? "Saving..." : "Save kids' week"}
         </button>
         <button type="button" className="btn-link" onClick={onCancel}>
           cancel
@@ -284,10 +366,14 @@ const WeekEditor = ({
   );
 };
 
+// ─── Changing one day ──────────────────────────────────────────────────────
+
 const DayEditor = ({
   date,
   plan,
   people,
+  settings,
+  onPersonAdded,
   onSaved,
   onCleared,
   onCancel,
@@ -296,25 +382,45 @@ const DayEditor = ({
   date: string;
   plan: DayPlan;
   people: ChildcarePerson[];
+  settings: PlannerSettingsInput;
+  onPersonAdded: (person: ChildcarePerson) => void;
   onSaved: (saved: ChildcareOverride) => void;
   onCleared: () => void;
   onCancel: () => void;
   showToast: ShowToast;
 }) => {
-  const [blocks, setBlocks] = useState(plan.blocks);
+  const kids = plan.kids.filter((k) => !k.archived || plan.blocks.some((b) => b.kid_id === k.id));
+  const [days, setDays] = useState<{ kid: Kid; day: KidDay | null }[]>(() =>
+    kids.map((kid) => {
+      const blocks = blocksForKid(plan.blocks, kid.id);
+      return { kid, day: blocks.length > 0 ? toKidDay(blocks, people, parentPersonIds(settings.parents, people)) : null };
+    })
+  );
   const [note, setNote] = useState(plan.override?.note ?? "");
   const [saving, setSaving] = useState(false);
 
+  const setDay = (id: string, day: KidDay | null) =>
+    setDays((prev) => prev.map((d) => (d.kid.id === id ? { ...d, day } : d)));
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const problem = blocksProblem(blocks);
-    if (problem) {
-      showToast(problem, "error");
-      return;
+    for (const { kid, day } of days) {
+      const problem = day && kidDayProblem(day);
+      if (problem) {
+        showToast(`${kid.name}: ${problem}`, "error");
+        return;
+      }
     }
-    const input = { on_date: date, blocks, note: note || null };
     setSaving(true);
     try {
+      const blocks = days.flatMap(({ kid, day }) => (day ? fromKidDay(day, kid.id) : []));
+      const { real } = await saveParents(
+        settings.parents,
+        people,
+        blocks.flatMap((b) => [b.person_id, b.takes, b.brings]),
+        onPersonAdded
+      );
+      const input = { on_date: date, blocks: blocks.map(real), note: note || null };
       onSaved(
         plan.override
           ? await api.calendar.overrides.update(plan.override.id, input)
@@ -338,18 +444,38 @@ const DayEditor = ({
 
   return (
     <form className="fc-editor" onSubmit={handleSubmit}>
-      <div className="fc-subhead">{formatDay(date)}</div>
+      <div className="fc-title wp-editor-title">{formatDay(date)}</div>
       <p className="item-meta fc-help">Changes here only affect this day.</p>
-      <div className="fc-editor-day">
-        <BlockRows
-          blocks={blocks}
-          people={people}
-          dayLabel={formatDay(date)}
-          defaultStart={plan.coverage ? fromMinutes(plan.coverage.start) : DEFAULT_COVERAGE.start}
-          defaultEnd={plan.coverage ? fromMinutes(plan.coverage.end) : DEFAULT_COVERAGE.end}
-          onChange={setBlocks}
-        />
-      </div>
+      {days.map(({ kid, day }) => (
+        <div key={kid.id} className="kd-kid">
+          <div className="kd-kid-head">
+            <span className="fc-subhead">{kid.name}</span>
+            {day && (
+              <button type="button" className="btn-link" onClick={() => setDay(kid.id, null)}>
+                home all day
+              </button>
+            )}
+          </div>
+          {day ? (
+            <KidDayFields
+              kidName={kid.name}
+              day={day}
+              onChange={(next) => setDay(kid.id, next)}
+              people={people}
+              parents={settings.parents}
+              onPersonAdded={onPersonAdded}
+              showToast={showToast}
+            />
+          ) : (
+            <div className="kd-start">
+              <span className="item-meta">Home, with nobody booked.</span>
+              <button type="button" className="btn-link" onClick={() => setDay(kid.id, emptyKidDay())}>
+                + plan {kid.name}&apos;s day
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
       <Field label="Note">
         <input
           className="input"
@@ -369,7 +495,7 @@ const DayEditor = ({
         </button>
         {plan.override && (
           <button type="button" className="btn-link record-delete" onClick={handleClear}>
-            back to normal week
+            back to usual
           </button>
         )}
       </div>
@@ -388,52 +514,21 @@ const PeoplePanel = ({
   onClose: () => void;
   showToast: ShowToast;
 }) => {
-  const [name, setName] = useState("");
-  const [parentNames, setParentNames] = useState<string[]>([]);
   const active = people.filter((p) => !p.archived);
-
-  // Suggest the parents by the names the Weekly plan uses, so it can tell when a
-  // parent is down for childcare while at the office. Before the plan is set up,
-  // use first names from Profile.
-  useEffect(() => {
-    api.planner.settings
-      .getAll()
-      .then(async (rows) =>
-        rows[0] ? rows[0].parents.map((p) => p.name) : memberFirstNames(await api.household.get().catch(() => null))
-      )
-      .then(setParentNames)
-      .catch(() => setParentNames([]));
-  }, []);
-
-  const add = async (newName: string) => {
-    try {
-      onChanged(
-        await api.calendar.people.create({ name: newName, color: nextPersonColor(people), archived: false })
-      );
-      setName("");
-    } catch (err) {
-      showToast(getErrorMessage(err), "error");
-    }
-  };
+  const repeated = active.find((p, i) => active.findIndex((o) => o.name.toLowerCase() === p.name.toLowerCase()) < i);
 
   const update = async (person: ChildcarePerson, change: Partial<ChildcarePerson>) => {
     try {
-      const { name: n, color, archived } = { ...person, ...change };
-      onChanged(await api.calendar.people.update(person.id, { name: n, color, archived }));
+      const { name: n, color, archived, kind } = { ...person, ...change };
+      onChanged(await api.calendar.people.update(person.id, { name: n, color, archived, ...(kind ? { kind } : {}) }));
     } catch (err) {
       showToast(getErrorMessage(err), "error");
     }
   };
 
-  const suggestions = [...parentNames, ...SUGGESTED_PEOPLE].filter(
-    (s, index, all) =>
-      !active.some((p) => p.name.toLowerCase() === s.toLowerCase()) &&
-      all.findIndex((other) => other.toLowerCase() === s.toLowerCase()) === index
-  );
-
   return (
     <div className="fc-editor">
-      <div className="fc-subhead">Who looks after him</div>
+      <div className="fc-subhead">People and places</div>
       {active.map((person) => (
         <div key={person.id} className="fc-person-row">
           <input
@@ -475,35 +570,10 @@ const PeoplePanel = ({
           </button>
         </div>
       ))}
-      <form
-        className="fc-person-add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) add(name.trim());
-        }}
-      >
-        <input
-          className="input"
-          type="text"
-          maxLength={80}
-          value={name}
-          placeholder="Add a person or place..."
-          aria-label="New person"
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button className="btn" type="submit" disabled={!name.trim()}>
-          Add
-        </button>
-      </form>
-      {suggestions.length > 0 && (
-        <div className="fc-person-suggestions">
-          {suggestions.map((s) => (
-            <button key={s} type="button" className="record-chip" onClick={() => add(s)}>
-              + {s}
-            </button>
-          ))}
-        </div>
+      {repeated && (
+        <p className="item-meta">{repeated.name} is listed twice. Remove the one you don&apos;t use.</p>
       )}
+      <AddPerson people={people} onPersonAdded={onChanged} onDone={() => {}} showToast={showToast} />
       <p className="item-meta fc-help">Removing someone keeps them on past days, but they won&apos;t be offered for new ones.</p>
       <div className="record-actions">
         <button type="button" className="record-secondary" onClick={onClose}>
@@ -517,7 +587,7 @@ const PeoplePanel = ({
 // ─── Displaying the schedule ───────────────────────────────────────────────
 
 type Mode = "week" | "month";
-type Panel = "people" | "normal" | { date: string } | null;
+type Panel = "people" | "routine" | { date: string } | null;
 
 // initialDate opens straight into editing that day.
 const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDate?: string }) => {
@@ -525,23 +595,50 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
   const [people, setPeople] = useState<ChildcarePerson[]>([]);
   const [schedules, setSchedules] = useState<ChildcareSchedule[]>([]);
   const [overrides, setOverrides] = useState<ChildcareOverride[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [planDays, setPlanDays] = useState<PlanDay[]>([]);
+  const [settingsRow, setSettingsRow] = useState<PlannerSettings | null>(null);
+  const [memberNames, setMemberNames] = useState<string[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [mode, setMode] = useState<Mode>("week");
+  // The trip being switched to someone else, while it saves.
+  const [switching, setSwitching] = useState<string | null>(null);
   const [anchor, setAnchor] = useState(initialDate ?? now);
   const [panel, setPanel] = useState<Panel>(initialDate ? { date: initialDate } : null);
 
   useEffect(() => {
-    Promise.all([api.calendar.people.getAll(), api.calendar.schedules.getAll(), api.calendar.overrides.getAll()])
-      .then(([loadedPeople, loadedSchedules, loadedOverrides]) => {
+    Promise.all([
+      api.calendar.people.getAll(),
+      api.calendar.schedules.getAll(),
+      api.calendar.overrides.getAll(),
+      api.planner.settings.getAll(),
+      api.planner.days.getAll(),
+      // Only for the parents' names before the plan is set up.
+      api.household.get().catch(() => null),
+    ])
+      .then(([loadedPeople, loadedSchedules, loadedOverrides, loadedSettings, loadedDays, household]) => {
         setPeople(loadedPeople);
         setSchedules(loadedSchedules);
         setOverrides(loadedOverrides);
-        if (loadedPeople.length === 0) setPanel("people");
+        setSettingsRow(loadedSettings[0] ?? null);
+        setPlanDays(loadedDays);
+        setMemberNames(memberFirstNames(household));
+        setStatus("ready");
+        // One day can only be changed once there's a kid to change it for.
+        if (!loadedSettings[0]?.kids?.some((k) => !k.archived)) setPanel("routine");
       })
-      .catch((err) => showToast(getErrorMessage(err), "error"))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        // Nothing's editable if this fails, so a partial load can't be saved over real data.
+        setStatus("failed");
+        showToast(getErrorMessage(err), "error");
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const settings = useMemo(
+    () => settingsRow ?? defaultPlannerSettings(memberNames),
+    [settingsRow, memberNames]
+  );
+  const kids = (settings.kids ?? []).filter((k) => !k.archived);
 
   const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
 
@@ -551,20 +648,30 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
     return Array.from({ length: 7 }, (_, i) => addDays(start, i));
   }, [mode, anchor]);
 
-  const plans = useMemo(
-    () => new Map(periodDates.map((date) => [date, planFor(date, schedules, overrides)])),
-    [periodDates, schedules, overrides]
+  const buildPlan = useCallback(
+    (date: string) =>
+      planFor(date, schedules, overrides, careContext(date, planDays.find((d) => d.plan_on === date), settings)),
+    [schedules, overrides, planDays, settings]
   );
+  const plans = useMemo(() => new Map(periodDates.map((date) => [date, buildPlan(date)])), [periodDates, buildPlan]);
 
-  const planOf = (date: string) => plans.get(date) ?? planFor(date, schedules, overrides);
+  const planOf = (date: string) => plans.get(date) ?? buildPlan(date);
 
   const totals = useMemo(() => {
     const dayPlans = [...plans.values()];
     return {
       people: [...minutesByPerson(dayPlans).entries()].sort((a, b) => b[1] - a[1]),
+      trips: [
+        ...dayPlans
+          .flatMap((plan) => dayLines(plan, people))
+          .reduce((counts, { trip }) => {
+            if (trip?.who) counts.set(trip.who, (counts.get(trip.who) ?? 0) + 1);
+            return counts;
+          }, new Map<string, number>()),
+      ].sort((a, b) => b[1] - a[1]),
       gaps: dayPlans.reduce((sum, plan) => sum + gapMinutes(gapsIn(plan)), 0),
     };
-  }, [plans]);
+  }, [plans, people]);
 
   // The hours shown across the week, wide enough for everything in it.
   const axis = useMemo(() => {
@@ -587,20 +694,56 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
   const nameOf = (id: string) => personById.get(id)?.name ?? "Unknown";
   const colorOf = (id: string) => personById.get(id)?.color ?? "#64748B";
 
-  const openDay = (date: string) => setPanel({ date });
+  // Switches who does one trip, on that day only.
+  const switchMover = async (plan: DayPlan, date: string, line: DayLine, who: string | null) => {
+    if (!line.trip) return;
+    const { from } = line.trip;
+    setSwitching(line.key + date);
+    try {
+      const { real } = await saveParents(settings.parents, people, [who], personChanged);
+      const blocks = plan.blocks.map((block) => {
+        const sides = from.filter((f) => f.block === block).map((f) => f.side);
+        return sides.length > 0 ? real({ ...block, ...Object.fromEntries(sides.map((s) => [s, who])) }) : block;
+      });
+      const input = { on_date: date, blocks, note: plan.override?.note ?? null };
+      const saved = plan.override
+        ? await api.calendar.overrides.update(plan.override.id, input)
+        : await api.calendar.overrides.create(input);
+      setOverrides((prev) =>
+        prev.some((o) => o.id === saved.id) ? prev.map((o) => (o.id === saved.id ? saved : o)) : [...prev, saved]
+      );
+      showToast(`Changed for ${formatDay(date)} only`);
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setSwitching(null);
+    }
+  };
 
-  const segmentsFor = (plan: DayPlan) =>
+  const openDay = (date: string) => setPanel(kids.length > 0 ? { date } : "routine");
+
+  const segmentsFor = (plan: DayPlan, group: KidGroup) =>
     [
-      ...plan.blocks.map((b) => ({
+      ...group.blocks.map((b) => ({
         kind: "block" as const,
         start: toMinutes(b.start),
         end: toMinutes(b.end),
         person: b.person_id,
+        label: whereLabel(b, personById.get(b.person_id), plan.parentIds),
       })),
-      ...gapsIn(plan).map((g) => ({ kind: "gap" as const, start: g.start, end: g.end, person: "" })),
+      ...gapsIn(plan).filter((g) => g.who === joinNames(group.names)).map((g) => ({ kind: "gap" as const, start: g.start, end: g.end, person: "", label: "Gap" })),
     ].sort((a, b) => a.start - b.start);
 
   const hasSchedule = schedules.length > 0;
+  // The first schedule covers this whole week. After that a change starts today, or
+  // with the week you're looking at if that's later.
+  const viewedWeek = startOfWeek(anchor);
+  const routineStart = !hasSchedule ? startOfWeek(now) : viewedWeek > now ? viewedWeek : now;
+
+  const personChanged = (person: ChildcarePerson) =>
+    setPeople((prev) =>
+      prev.some((p) => p.id === person.id) ? prev.map((p) => (p.id === person.id ? person : p)) : [...prev, person]
+    );
 
   return (
     <>
@@ -631,57 +774,57 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
               </button>
             ))}
           </div>
-          <button type="button" className="record-secondary" onClick={() => setPanel("people")}>
+          <button type="button" className="record-secondary" disabled={status !== "ready"} onClick={() => setPanel("people")}>
             People
           </button>
           <button
             type="button"
             className="record-secondary"
-            disabled={people.every((p) => p.archived)}
-            onClick={() => setPanel("normal")}
+            disabled={status !== "ready"}
+            onClick={() => setPanel("routine")}
           >
-            Edit normal week
+            Kids&apos; usual week
           </button>
         </div>
       </div>
 
-      {panel === "people" && (
-        <PeoplePanel
-          people={people}
-          onChanged={(person) =>
-            setPeople((prev) =>
-              prev.some((p) => p.id === person.id) ? prev.map((p) => (p.id === person.id ? person : p)) : [...prev, person]
-            )
-          }
-          onClose={() => setPanel(null)}
-          showToast={showToast}
-        />
+      {status === "ready" && panel === "people" && (
+        <PeoplePanel people={people} onChanged={personChanged} onClose={() => setPanel(null)} showToast={showToast} />
       )}
 
-      {panel === "normal" && (
-        <WeekEditor
-          schedule={scheduleOn(now, schedules) ?? schedules.at(-1) ?? null}
+      {status === "ready" && panel === "routine" && (
+        <RoutinePanel
+          schedule={scheduleOn(routineStart, schedules) ?? schedules.at(-1) ?? null}
           schedules={schedules}
-          isFirst={!hasSchedule}
           people={people}
-          onSaved={(saved) => {
-            setSchedules((prev) =>
-              prev.some((s) => s.id === saved.id) ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved]
-            );
+          settings={settings}
+          startFrom={routineStart}
+          onPersonAdded={personChanged}
+          onSaved={(schedule, savedSettings) => {
+            setSettingsRow(savedSettings);
+            if (schedule) {
+              setSchedules((prev) =>
+                prev.some((s) => s.id === schedule.id)
+                  ? prev.map((s) => (s.id === schedule.id ? schedule : s))
+                  : [...prev, schedule]
+              );
+            }
             setPanel(null);
-            showToast("Normal week saved");
+            showToast("Kids' week saved");
           }}
           onCancel={() => setPanel(null)}
           showToast={showToast}
         />
       )}
 
-      {!loading && typeof panel === "object" && panel !== null && (
+      {status === "ready" && typeof panel === "object" && panel !== null && (
         <DayEditor
           key={panel.date}
           date={panel.date}
           plan={planOf(panel.date)}
           people={people}
+          settings={settings}
+          onPersonAdded={personChanged}
           onSaved={(saved) => {
             setOverrides((prev) =>
               prev.some((o) => o.id === saved.id) ? prev.map((o) => (o.id === saved.id ? saved : o)) : [...prev, saved]
@@ -692,14 +835,21 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
           onCleared={() => {
             setOverrides((prev) => prev.filter((o) => o.on_date !== panel.date));
             setPanel(null);
-            showToast("Back to the normal week");
+            showToast("Back to the usual week");
           }}
           onCancel={() => setPanel(null)}
           showToast={showToast}
         />
       )}
 
-      {loading ? (
+      {status === "failed" ? (
+        <div className="list-item">
+          <div className="item-content">
+            <div className="item-title muted">Couldn&apos;t load the kids&apos; schedule</div>
+            <div className="item-meta">Refresh the page to try again.</div>
+          </div>
+        </div>
+      ) : status === "loading" ? (
         <div className="list-item">
           <div className="item-meta">Loading...</div>
         </div>
@@ -708,15 +858,21 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
           {!hasSchedule && overrides.length === 0 && panel === null && (
             <div className="list-item">
               <div className="item-content">
-                <div className="item-title muted">No childcare schedule yet</div>
+                <div className="item-title muted">No kids' schedule yet</div>
                 <div className="item-meta">
-                  Add who looks after him under People, then set up a typical week with Edit normal week.
+                  Tap Kids&apos; usual week to say where each kid goes and who takes them.
                 </div>
               </div>
             </div>
           )}
 
-          <div className="fc-totals" aria-label="Hours for this period">
+          {anchor === now && panel === null && (
+            <div className="fc-now">
+              <KidsNow plan={planOf(now)} people={people} />
+            </div>
+          )}
+
+          <div className="fc-totals" aria-label="Hours and trips for this period">
             {totals.people.map(([id, minutes]) => (
               <div key={id} className="fc-total">
                 <span className="fc-swatch fc-swatch--small" style={{ background: colorOf(id) }} aria-hidden="true" />
@@ -724,6 +880,13 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
                 <span className="fc-total-value">{formatHours(minutes)}</span>
               </div>
             ))}
+            {totals.trips.length > 0 && (
+              <div className="fc-total">
+                <span className="fc-total-name">
+                  Trips: {totals.trips.map(([who, count]) => `${moverName(who, people)} ${count}`).join(" · ")}
+                </span>
+              </div>
+            )}
             {totals.gaps > 0 && (
               <div className="fc-total fc-total--gap">
                 <span className="fc-total-name">Gaps</span>
@@ -746,7 +909,8 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
               {periodDates.map((date) => {
                 const plan = planOf(date);
                 const gaps = gapsIn(plan);
-                const dayTotals = [...minutesByPerson([plan]).entries()].sort((a, b) => b[1] - a[1]);
+                const groups = kidGroups(plan);
+                const lines = dayLines(plan, people);
                 return (
                   <div key={date} className={`fc-week-day${date === now ? " fc-week-day--today" : ""}`}>
                     <button
@@ -759,14 +923,14 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
                       <span className="fc-week-date">{Number(date.slice(8))}</span>
                     </button>
                     <div className="fc-week-main">
+                      {groups.map((group) => (
+                      <div key={group.key}>
+                      {group.names.length > 0 && <div className="fc-kid-name">{joinNames(group.names)}</div>}
                       <div className="fc-bar">
-                        {segmentsFor(plan).map((seg) => {
+                        {segmentsFor(plan, group).map((seg) => {
                           const left = ((seg.start - axis.start) / axis.span) * 100;
                           const width = ((seg.end - seg.start) / axis.span) * 100;
-                          const label =
-                            seg.kind === "gap"
-                              ? `Gap, ${rangeLabel(seg.start, seg.end)}`
-                              : `${nameOf(seg.person)}, ${rangeLabel(seg.start, seg.end)}`;
+                          const label = `${seg.label}, ${rangeLabel(seg.start, seg.end)}`;
                           return (
                             <div
                               key={`${seg.kind}-${seg.start}`}
@@ -780,26 +944,43 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
                               }}
                               title={label}
                             >
-                              <span className="fc-seg-text">{seg.kind === "gap" ? "Gap" : nameOf(seg.person)}</span>
+                              <span className="fc-seg-text">{seg.label}</span>
                             </div>
                           );
                         })}
                       </div>
+                      </div>
+                      ))}
+                      {lines.map((line) => (
+                        <div key={line.key} className="fc-trip">
+                          <span className="fc-trip-time">{formatTime(line.time)}</span>
+                          {line.trip && (
+                            <select
+                              className={`fc-trip-who${line.trip.who ? "" : " fc-trip-who--open"}`}
+                              aria-label={`Who ${line.text} on ${formatDay(date)}`}
+                              value={line.trip.who ?? ""}
+                              disabled={switching !== null}
+                              onChange={(e) => switchMover(plan, date, line, e.target.value || null)}
+                            >
+                              <option value="">Who?</option>
+                              <MoverOptions options={personOptions(settings.parents, people, [line.trip.who])} />
+                            </select>
+                          )}
+                          <span>{line.trip ? `${line.kids}: ${line.trip.route}` : line.text}</span>
+                        </div>
+                      ))}
                       <div className="item-meta fc-day-summary">
-                        {dayTotals.map(([id, minutes]) => `${nameOf(id)} ${formatHours(minutes)}`).join(" · ")}
                         {gaps.length > 0 && (
                           <span className="fc-gap-text">
-                            {dayTotals.length > 0 ? " · " : ""}
-                            {gaps.map((g) => `Gap ${rangeLabel(g.start, g.end)}`).join(", ")}
+                            {gaps.map(gapLabel).join(", ")}
                           </span>
                         )}
                         {plan.override && (
                           <span className="fc-changed">
-                            {" "}
-                            · Changed{plan.override.note ? `: ${plan.override.note}` : " this day"}
+                            {gaps.length > 0 && " · "}Changed{plan.override.note ? `: ${plan.override.note}` : " this day"}
                           </span>
                         )}
-                        {dayTotals.length === 0 && gaps.length === 0 && !plan.override && (
+                        {lines.length === 0 && gaps.length === 0 && !plan.override && (
                           <span className="muted">Nothing scheduled</span>
                         )}
                       </div>
@@ -822,7 +1003,9 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
                   const outside = date.slice(0, 7) !== anchor.slice(0, 7);
                   const plan = planOf(date);
                   const gap = gapMinutes(gapsIn(plan));
-                  const segments = segmentsFor(plan);
+                  const rows = kidGroups(plan)
+                    .map((group) => ({ key: group.key, segments: segmentsFor(plan, group) }))
+                    .filter((row) => row.segments.length > 0);
                   return (
                     <button
                       key={date}
@@ -832,8 +1015,8 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
                       onClick={() => openDay(date)}
                     >
                       <span className="fc-day-number">{Number(date.slice(8))}</span>
-                      {segments.length > 0 && (
-                        <span className="fc-mini-bar" aria-hidden="true">
+                      {rows.map(({ key, segments }) => (
+                        <span key={key} className="fc-mini-bar" aria-hidden="true">
                           {segments.map((seg) => (
                             <span
                               key={`${seg.kind}-${seg.start}`}
@@ -842,11 +1025,11 @@ const Childcare = ({ showToast, initialDate }: { showToast: ShowToast; initialDa
                                 flexGrow: seg.end - seg.start,
                                 ...(seg.kind === "block" ? { background: colorOf(seg.person) } : {}),
                               }}
-                              title={seg.kind === "gap" ? "Gap" : nameOf(seg.person)}
+                              title={seg.label}
                             />
                           ))}
                         </span>
-                      )}
+                      ))}
                       {gap > 0 && <span className="fc-gap-text fc-gap-small">Gap {formatHours(gap)}</span>}
                     </button>
                   );
