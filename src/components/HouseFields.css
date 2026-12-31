@@ -1,0 +1,67 @@
+/* The house part of setup (HouseFields.tsx). */
+.hf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+}
+
+.hf-note {
+  margin: 0;
+}
+
+.hf-option {
+  padding: 8px 14px;
+}
+
+.hf-option:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.hf-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 560px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.hf-job-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hf-job .record-field {
+  flex: 0 0 170px;
+}
+
+.hf-provider {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 160px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hf-provider .input {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .hf-provider {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hf-provider .btn-link {
+    justify-self: start;
+    padding: 0;
+  }
+}

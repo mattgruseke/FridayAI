@@ -140,6 +140,12 @@ const UsualWeekPanel = ({
       <p className="item-meta fc-help">
         Tap where each of you is on a normal week, and every week fills itself in. When a day is different, change just
         that day on the plan.
+        {!row && (
+          <>
+            {" "}
+            <Link href="/setup">Or answer a few questions, and set up the kids&apos; week too →</Link>
+          </>
+        )}
       </p>
       <UsualWeekFields draft={draft} onChange={setDraft} />
       <div className="fc-coverage">

@@ -401,7 +401,9 @@ export const KidDayFields = ({
             onChange={(next) => onChange({ ...day, brings: next })}
           />
         ) : (
-          <span className="item-meta kd-no-trip">Then one of you has {kidName}</span>
+          <span className="item-meta kd-no-trip">
+            Then {parents.length > 1 ? "one of you" : parents[0]?.name} has {kidName}
+          </span>
         )}
       </div>
     </div>

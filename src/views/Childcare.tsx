@@ -4,14 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import api from "../api/client";
 import type {
-  ChildcareBlock,
   ChildcareOverride,
   ChildcarePerson,
   ChildcareSchedule,
-  ChildcareScheduleInput,
   Kid,
   PlanDay,
-  PlannerParent,
   PlannerSettings,
   PlannerSettingsInput,
 } from "../api/client";
@@ -38,7 +35,6 @@ import {
   minutesByPerson,
   monthGrid,
   moverName,
-  nextPersonColor,
   normalizeTime,
   PERSON_COLORS,
   planFor,
@@ -56,21 +52,20 @@ import { formatDate, today } from "../config/homeRecords";
 import {
   emptyKidDay,
   fromKidDay,
-  fromRoutine,
   kidDayProblem,
   parentPersonIds,
-  parentToken,
   personOptions,
-  personForParent,
   routineProblem,
   toKidDay,
   toRoutine,
   weekdaysLabel,
 } from "../config/kidRoutine";
-import type { KidDay, RoutineGroup } from "../config/kidRoutine";
+import type { KidDay } from "../config/kidRoutine";
 import { memberFirstNames } from "../config/membership";
 import { careContext, defaultPlannerSettings } from "../config/weeklyPlan";
 import { getErrorMessage } from "../lib/errors";
+import { saveKidsWeek, saveParents } from "../lib/kidsWeek";
+import type { KidDraft } from "../lib/kidsWeek";
 import { Field } from "./HomeRecordFields";
 import type { ShowToast } from "./HomeRecordFields";
 
@@ -85,43 +80,6 @@ const rangeLabel = (start: number, end: number) =>
   `${formatTime(fromMinutes(start))}–${formatTime(fromMinutes(end))}`;
 
 // ─── The kids' routines ────────────────────────────────────────────────────
-
-type KidDraft = { kid: Kid; groups: RoutineGroup[] };
-
-// Swaps any parent who isn't a childcare person yet for a real entry, and links each
-// parent to theirs.
-const saveParents = async (
-  parents: PlannerParent[],
-  people: ChildcarePerson[],
-  used: (string | null | undefined)[],
-  onPersonAdded: (person: ChildcarePerson) => void
-) => {
-  const ids = new Map<string, string>();
-  const linked: PlannerParent[] = [];
-  let known = people;
-  for (const parent of parents) {
-    let person = personForParent(parent, known);
-    if (!person && used.includes(parentToken(parent.id))) {
-      person = await api.calendar.people.create({
-        name: parent.name,
-        color: nextPersonColor(known),
-        archived: false,
-        kind: "person",
-      });
-      known = [...known, person];
-      onPersonAdded(person);
-    }
-    if (person) ids.set(parentToken(parent.id), person.id);
-    linked.push(person ? { ...parent, person_id: person.id } : parent);
-  }
-  const real = <B extends ChildcareBlock>(block: B): B => ({
-    ...block,
-    person_id: ids.get(block.person_id) ?? block.person_id,
-    ...(block.takes ? { takes: ids.get(block.takes) ?? block.takes } : {}),
-    ...(block.brings ? { brings: ids.get(block.brings) ?? block.brings } : {}),
-  });
-  return { parents: linked, real };
-};
 
 const RoutinePanel = ({
   schedule,
@@ -196,47 +154,21 @@ const RoutinePanel = ({
     }
     setSaving(true);
     try {
-      const blocks = drafts.flatMap(({ kid, groups }) => fromRoutine(groups, kid.id));
-      const { parents, real } = await saveParents(
-        settings.parents,
+      const saved = await saveKidsWeek({
+        settings,
+        settingsId: "id" in settings ? settings.id : undefined,
+        drafts,
+        coverage: {
+          effective_from: effectiveFrom,
+          coverage_start: coverageStart,
+          coverage_end: coverageEnd,
+          coverage_days: coverageDays,
+        },
         people,
-        blocks.flatMap((b) => [b.person_id, b.takes, b.brings]),
-        onPersonAdded
-      );
-      // Kids taken off the list keep their name for the days they were on.
-      const removed = (settings.kids ?? [])
-        .filter((k) => !drafts.some((d) => d.kid.id === k.id))
-        .map((k) => ({ ...k, archived: true }));
-      const settingsInput: PlannerSettingsInput = {
-        parents,
-        locations: settings.locations,
-        standard_days: settings.standard_days ?? [],
-        kids: [...drafts.map((d) => d.kid), ...removed],
-      };
-      const savedSettings =
-        "id" in settings
-          ? await api.planner.settings.update(settings.id, settingsInput)
-          : await api.planner.settings.create(settingsInput);
-
-      // With nothing planned before or now, there's no schedule to save.
-      if (blocks.length === 0 && schedules.length === 0) {
-        onSaved(null, savedSettings);
-        return;
-      }
-      const input: ChildcareScheduleInput = {
-        effective_from: effectiveFrom,
-        coverage_start: coverageStart,
-        coverage_end: coverageEnd,
-        coverage_days: drafts.length > 0 ? coverageDays : [],
-        blocks: blocks.map(real),
-      };
-      const sameDate = schedules.find((s) => s.effective_from === effectiveFrom);
-      onSaved(
-        sameDate
-          ? await api.calendar.schedules.update(sameDate.id, input)
-          : await api.calendar.schedules.create(input),
-        savedSettings
-      );
+        schedules,
+        onPersonAdded,
+      });
+      onSaved(saved.schedule, saved.settings);
     } catch (err) {
       showToast(getErrorMessage(err), "error");
       setSaving(false);

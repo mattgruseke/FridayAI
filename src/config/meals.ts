@@ -2,7 +2,6 @@
 // Shared by the UI and /api/meals and /api/groceries.
 
 import type { GroceryWeekDraft, Meal, MealInput, PlanDay, PlannerSettingsInput } from "@/api/client";
-import { PARENT_IDS } from "@/api/client";
 import { formatTime, fromMinutes, toMinutes } from "./familyCalendar";
 import { formatDate, fromDateString } from "./homeRecords";
 
@@ -310,7 +309,7 @@ type DayPlanLike = Pick<PlanDay, "work" | "dinner"> | undefined;
 
 // The earliest anyone's home to get dinner going, or null if that isn't known yet.
 export const homeBy = (day: DayPlanLike, settings: PlannerSettingsInput) => {
-  const times = PARENT_IDS.flatMap((id) => {
+  const times = settings.parents.flatMap(({ id }) => {
     if (day?.dinner?.home?.[id] === false) return [];
     const work = day?.work?.[id];
     const location = settings.locations.find((l) => l.id === work?.location_id);

@@ -104,6 +104,17 @@ const Profile = () => {
 
             <div className="profile-card profile-card--wide">
                 <div className="profile-section-header">
+                    <h2 className="profile-section-title">Household setup</h2>
+                    <Link href="/setup" className="profile-configure-btn">Edit answers</Link>
+                </div>
+                <p className="partner-text">
+                    Who&apos;s at home, where you each work, the kids&apos; normal day, and the house. Your weeks and upkeep
+                    fill in from these.
+                </p>
+            </div>
+
+            <div className="profile-card profile-card--wide">
+                <div className="profile-section-header">
                     <h2 className="profile-section-title">Home</h2>
                     <Link href="/intake" className="profile-configure-btn">
                         {homeIntake ? 'Edit answers' : 'Start intake'}

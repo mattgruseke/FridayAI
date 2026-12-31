@@ -11,7 +11,6 @@ export const ROADMAP: RoadmapGroup[] = [
     items: [
       { title: "Today at a glance", body: "The top of the Dashboard answers the day's questions: when each of you is home, what's for dinner and who's making it, who has the kids, and what's on the calendar." },
       { title: "The week fills itself in", body: "Your usual week repeats on its own, weekends and holidays count as days off, and your Google Calendar events show up in the plan." },
-      { title: "Guided setup", body: "A few questions about your household, your work weeks and your kids, and every answer fills in something real. Change any of it later from Profile." },
       { title: "Weekly email brief", body: "One email to start the week: meals, the calendar, who's working where, and the one-off things like appointments and birthdays." },
       { title: "House reminders", body: "Maintenance that's coming due shows up on your Dashboard and in the weekly brief, so the furnace filter doesn't get forgotten." },
     ],

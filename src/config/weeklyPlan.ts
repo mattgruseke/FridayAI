@@ -1,6 +1,5 @@
 // Options and rules for the weekly plan: what a day needs, and what to flag.
 
-import { PARENT_IDS } from "@/api/client";
 import type {
   ChildcarePerson,
   ChildcareSchedule,
@@ -380,7 +379,11 @@ const childcareIssues = (
   return [...new Set(issues)];
 };
 
-const dinnerIssues = (day: PlanDay | undefined, parentName: (id: ParentId) => string): string[] => {
+const dinnerIssues = (
+  day: PlanDay | undefined,
+  parents: PlannerParent[],
+  parentName: (id: ParentId) => string
+): string[] => {
   const dinner = day?.dinner;
   if (!dinner?.plan) return ["Dinner isn't planned"];
   if (dinner.plan === "undecided") return ["Dinner is undecided"];
@@ -390,8 +393,10 @@ const dinnerIssues = (day: PlanDay | undefined, parentName: (id: ParentId) => st
   if (dinner.owner && dinner.home[dinner.owner] === false && OWNER_MUST_BE_HOME.includes(dinner.plan)) {
     issues.push(`${parentName(dinner.owner)} is cooking but won't be home`);
   }
-  if (PARENT_IDS.some((id) => dinner.home[id] === undefined)) issues.push("Who's home for dinner isn't answered");
-  else if (PARENT_IDS.every((id) => dinner.home[id] === false)) issues.push("Neither parent is home for dinner");
+  if (parents.some(({ id }) => dinner.home[id] === undefined)) issues.push("Who's home for dinner isn't answered");
+  else if (parents.every(({ id }) => dinner.home[id] === false)) {
+    issues.push(parents.length > 1 ? "Neither parent is home for dinner" : `${parents[0].name} isn't home for dinner`);
+  }
   return issues;
 };
 
@@ -417,6 +422,6 @@ export const dayIssues = ({
   return [
     ...settings.parents.flatMap(({ id, name }) => workIssues(name, work[id], locationOf(work[id]?.location_id))),
     ...childcareIssues(date, work, care, schedules, people, settings),
-    ...dinnerIssues(day, parentName),
+    ...dinnerIssues(day, settings.parents, parentName),
   ];
 };

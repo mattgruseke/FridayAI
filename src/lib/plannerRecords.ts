@@ -111,11 +111,15 @@ const parseSettings = async (body: Record<string, unknown>): Promise<ParseResult
   const rawParents = Array.isArray(body.parents) ? body.parents : [];
   const parents: PlannerSettingsInput["parents"] = [];
   for (const id of PARENT_IDS) {
-    const name = text(rawParents.find((p) => p?.id === id)?.name, 80);
-    if (!name) return { ok: false, error: "Enter a name for both parents" };
-    const person_id = text(rawParents.find((p) => p?.id === id)?.person_id, 80);
+    const raw = rawParents.find((p) => p?.id === id);
+    if (!raw) continue;
+    const name = text(raw.name, 80);
+    if (!name) return { ok: false, error: "Enter a name for each parent" };
+    const person_id = text(raw.person_id, 80);
     parents.push({ id, name, ...(person_id ? { person_id } : {}) });
   }
+  // One parent is fine: not every household has two.
+  if (parents.length === 0) return { ok: false, error: "Enter a parent's name" };
 
   const rawLocations = body.locations;
   if (!Array.isArray(rawLocations) || rawLocations.length > MAX_LOCATIONS) {

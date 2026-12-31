@@ -5,6 +5,13 @@ export type Release = { date: string; items: { title: string; body: string }[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    date: "2026-12-31",
+    items: [
+      { title: "A short setup", body: "A few questions about who's at home, where you work, the kids' normal day and the house. Your weeks and your home's upkeep fill in from the answers. Change them any time from Profile → Household setup." },
+      { title: "Room for one parent", body: "The weekly plan no longer needs two. Say so in setup, and add a partner whenever you like." },
+    ],
+  },
+  {
     date: "2026-12-30",
     items: [
       { title: "Your week fills itself in", body: "Calendar → Usual week: tap where each of you works on each day, once. Every week fills in from there, and you only change the days that are different." },

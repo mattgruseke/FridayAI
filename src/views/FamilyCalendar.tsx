@@ -70,6 +70,8 @@ const FamilyCalendar = () => {
           {view === "childcare" && <Childcare showToast={showToast} initialDate={childcareDate} />}
           {view === "plan" && (
             <WeeklyPlan
+              // Starts over on the week a link asked for, which is only read after the first render.
+              key={planWeek ?? "now"}
               showToast={showToast}
               initialWeek={planWeek}
               onEditChildcare={(date) => {

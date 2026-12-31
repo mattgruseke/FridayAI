@@ -25,13 +25,18 @@ export const MAINTENANCE_FREQUENCIES: { months: number | null; label: string }[]
 export const frequencyLabel = (months: number | null) =>
   MAINTENANCE_FREQUENCIES.find((f) => f.months === months)?.label ?? `Every ${months} months`;
 
-export const SUGGESTED_MAINTENANCE: { title: string; interval_months: number }[] = [
-  { title: "HVAC service", interval_months: 6 },
-  { title: "Gutter cleaning", interval_months: 6 },
-  { title: "Sump pump check", interval_months: 12 },
-  { title: "Chimney sweep", interval_months: 12 },
-  { title: "Oil tank service", interval_months: 12 },
-  { title: "Dryer vent cleaning", interval_months: 12 },
+// `has` is how setup asks for it: "What does your home have?"
+export const SUGGESTED_MAINTENANCE: { title: string; interval_months: number; has: string }[] = [
+  { title: "HVAC service", interval_months: 6, has: "Heating or AC system" },
+  { title: "Gutter cleaning", interval_months: 6, has: "Gutters" },
+  { title: "Dryer vent cleaning", interval_months: 12, has: "Dryer" },
+  { title: "Smoke and CO detector check", interval_months: 6, has: "Smoke or CO detectors" },
+  { title: "Water heater flush", interval_months: 12, has: "Water heater tank" },
+  { title: "Chimney sweep", interval_months: 12, has: "Chimney" },
+  { title: "Sump pump check", interval_months: 12, has: "Sump pump" },
+  { title: "Oil tank service", interval_months: 12, has: "Oil tank" },
+  { title: "Septic pumping", interval_months: 36, has: "Septic" },
+  { title: "Well water test", interval_months: 12, has: "Well" },
 ];
 
 export const RECEIPT_ACCEPT = "application/pdf,image/jpeg,image/png,image/heic";

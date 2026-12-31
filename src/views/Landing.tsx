@@ -14,6 +14,7 @@ import { ChildcareCard, ComingUpCard, DinnersCard, useWeekData } from "../compon
 import { BrainDumpCard, GoalsCard, TasksCard, UpkeepCard } from "../components/DashboardCards";
 import CustomizeDashboard from "../components/CustomizeDashboard";
 import PageGuide from "../components/PageGuide";
+import SetupCard from "../components/SetupCard";
 import { useHasMounted } from "../hooks/useHasMounted";
 
 // The Dashboard, and the signed-in landing page: greeting, a quick-capture box that
@@ -97,6 +98,8 @@ const Landing = () => {
           </svg>
         </button>
       </form>
+
+      <SetupCard />
 
       <div className="dash-toolbar">
         <button type="button" className="dash-customize" onClick={() => setCustomizing(true)}>
