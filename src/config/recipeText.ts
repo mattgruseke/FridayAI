@@ -367,3 +367,45 @@ export const recipeFromText = (text: string, pasted = false): RecipeDraft => {
     notes: numberedSteps(steps),
   };
 };
+
+// ─── Names from links ─────────────────────────────────────────────────────────
+
+const SMALL_WORDS = ["a", "an", "and", "the", "of", "in", "on", "with", "for", "to", "or"];
+const NOT_A_NAME = ["recipe", "recipes", "print", "amp", "index", "reel", "reels", "video", "watch", "food", "blog"];
+
+// ".../recipe/23600/worlds-best-lasagna/" → "Worlds Best Lasagna". null when the address
+// is only codes and numbers, as on Instagram.
+export const nameFromLink = (link: string) => {
+  let parts: string[];
+  try {
+    parts = decodeURIComponent(new URL(link).pathname).split("/").filter(Boolean).reverse();
+  } catch {
+    return null;
+  }
+  for (const part of parts) {
+    const words = part
+      .toLowerCase()
+      .replace(/\.(?:html?|php|aspx?)$/, "")
+      .replace(/^(?:\d+[-_])+|(?:[-_]\d+)+$/g, "")
+      .replace(/[-_]recipes?$/, "")
+      .split(/[-_\s]+/)
+      .filter(Boolean);
+    const readable = words.every((w) => /^(?:\p{L}+|\d{1,3})$/u.test(w)) && words.some((w) => /^\p{L}{4,}$/u.test(w));
+    if (!readable || (words.length === 1 && NOT_A_NAME.includes(words[0]))) continue;
+    // A lone word further back is a section of the site, like /dinner/.
+    if (words.length === 1 && part !== parts[0]) continue;
+    const name = words
+      .map((w, i) => (i > 0 && SMALL_WORDS.includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(" ");
+    return clip(name, MAX_NAME);
+  }
+  return null;
+};
+
+// The link is the surer guide, since copied text can start with anything. But when the
+// two agree, the text has the proper spelling: "World's Best Lasagna".
+export const pastedName = (fromText: string | null, link: string | null | undefined) => {
+  const fromLink = link ? nameFromLink(link) : null;
+  const letters = (name: string) => name.toLowerCase().replace(/[^\p{L}\d]/gu, "").replace(/recipe$/, "");
+  return fromText && (!fromLink || letters(fromText) === letters(fromLink)) ? fromText : fromLink;
+};

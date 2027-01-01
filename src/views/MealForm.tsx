@@ -16,7 +16,7 @@ import {
   normalizeLink,
 } from "../config/meals";
 import type { IngredientGroup, MealCuisine, MealKind, MealMethod } from "../config/meals";
-import { recipeFromText } from "../config/recipeText";
+import { pastedName, recipeFromText } from "../config/recipeText";
 import { getErrorMessage } from "../lib/errors";
 import { Chips, toggleIn } from "./RestaurantForm";
 
@@ -142,7 +142,9 @@ const MealForm = ({
         rows.length === 0
           ? "Got the directions. No ingredient list found, add them below."
           : recipe.notes
-            ? "Filled in below. Check it over, then save."
+            ? recipe.name || form.name.trim()
+              ? "Filled in below. Check it over, then save."
+              : "Filled in below, except the name. Add one, then save."
             : "Got the ingredients. No directions found, add them below if you like.",
     });
   };
@@ -177,7 +179,7 @@ const MealForm = ({
       setImported({ ok: false, text: "Couldn't find ingredients or directions in that text. Try copying just those parts." });
       return;
     }
-    if (okToReplace()) fillIn(recipe, "text");
+    if (okToReplace()) fillIn({ ...recipe, name: pastedName(recipe.name, link) }, "text");
   };
 
   const minutesField = (key: "prep" | "cook", label: string) => {
