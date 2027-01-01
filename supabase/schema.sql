@@ -755,6 +755,7 @@ create table if not exists public.waitlist (
 alter table public.waitlist enable row level security;
 revoke all on public.waitlist from anon, authenticated;
 
+-- waitlist-limits.sql replaces this with a version that has daily limits.
 -- Joining twice with the same email keeps one entry: the first name given stays,
 -- and newly checked uses are added to the ones already saved.
 create or replace function public.join_waitlist(p_name text, p_email text, p_uses text[] default '{}')

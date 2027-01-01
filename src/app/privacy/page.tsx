@@ -63,8 +63,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Basic technical data.</strong> Our hosting provider keeps standard server logs (such as IP address,
-            browser type and pages requested) for security and troubleshooting. We use cookies only to keep you signed
-            in and to remember settings like your color theme. We don&apos;t use advertising or tracking cookies.
+            browser type and pages requested) for security and troubleshooting. When you join the waitlist, we keep a
+            scrambled version of your IP address, only to stop spam sign-ups. Ones older than two days are deleted as new
+            sign-ups come in. We use cookies only to keep you signed in and to remember settings like your color theme. We
+            don&apos;t use advertising or tracking cookies.
           </li>
         </ul>
 

@@ -8,25 +8,7 @@
 -- The personal invite code sent to each person, so the page can show it.
 alter table public.waitlist add column if not exists invite_code text;
 
--- join_waitlist() now reports whether the email is new, so the waitlist emails go
--- out once per person, not every time someone submits the form again.
-drop function if exists public.join_waitlist(text, text, text[]);
-create function public.join_waitlist(p_name text, p_email text, p_uses text[] default '{}')
-returns boolean
-language sql
-security definer
-set search_path = public
-as $$
-  insert into public.waitlist (name, email, uses)
-  values (nullif(trim(p_name), ''), lower(trim(p_email)), coalesce(p_uses, '{}'))
-  on conflict (email) do update
-    set name = coalesce(waitlist.name, excluded.name),
-        uses = array(select distinct u from unnest(waitlist.uses || excluded.uses) as u)
-  returning (xmax = 0);
-$$;
-
-revoke execute on function public.join_waitlist(text, text, text[]) from public;
-grant execute on function public.join_waitlist(text, text, text[]) to anon, authenticated;
+-- join_waitlist() is in waitlist-limits.sql. Run that file after this one.
 
 create or replace function public.is_admin()
 returns boolean

@@ -6,7 +6,12 @@ import { WAITLIST_USES } from "@/config/waitlist";
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || "there";
+// Anyone can type anything as a name on the waitlist, and mail apps turn "example.com" into
+// a link. Something that looks like a web address isn't repeated back in our email.
+const firstName = (name: string | null) => {
+  const first = name?.trim().split(/\s+/)[0];
+  return first && !/[/:@]|\.[a-z]{2,}/i.test(first) ? first : "there";
+};
 
 const p = (html: string) =>
   `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#33405A;">${html}</p>`;
