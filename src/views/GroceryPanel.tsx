@@ -6,6 +6,7 @@ import Link from "next/link";
 import api from "../api/client";
 import type { GroceryExtra, GroceryWeekDraft, GroceryWeekInput } from "../api/client";
 import {
+  earlierExtras,
   emptyGroceryWeek,
   groceryText,
   grocerySummary,
@@ -35,12 +36,14 @@ const GroceryPanel = ({
   weekOf,
   week,
   list,
+  weeks,
   onChange,
   showToast,
 }: {
   weekOf: string;
   week: GroceryWeekDraft | undefined;
   list: GroceryList;
+  weeks: GroceryWeekDraft[]; // every week, to bring back things added before
   onChange: (week: GroceryWeekDraft) => void;
   showToast: (message: string, type?: "success" | "error" | "info") => void;
 }) => {
@@ -79,6 +82,10 @@ const GroceryPanel = ({
     setExtraName("");
     setExtraAmount("");
   };
+
+  const { left, again } = earlierExtras(weeks, weekOf);
+  const bringBack = (extras: GroceryExtra[]) =>
+    change({ extras: [...current.current.extras, ...extras.map((e) => ({ ...e, id: crypto.randomUUID() }))] });
 
   const markOrdered = () => {
     change({ ordered_at: new Date().toISOString(), ordered_keys: list.needed.map((i) => i.key) });
@@ -144,7 +151,7 @@ const GroceryPanel = ({
       ) : (
         <p className="item-meta">
           No meals picked for the rest of this week. Pick one on a day&apos;s dinner, or from{" "}
-          <Link href="/food">Meals</Link>, and its groceries show up here.
+          <Link href="/food">Meals</Link>, and its groceries show up here. You can add anything else below.
         </p>
       )}
 
@@ -178,7 +185,7 @@ const GroceryPanel = ({
           aria-label="Add something else: item"
           maxLength={120}
           value={extraName}
-          placeholder="Add something else: milk, paper towels..."
+          placeholder="Add milk, detergent, a light bulb..."
           onChange={(e) => setExtraName(e.target.value)}
         />
         <input
@@ -205,6 +212,25 @@ const GroceryPanel = ({
           Add
         </button>
       </form>
+
+      {left.length > 0 && (
+        <div className="grocery-again">
+          <span className="item-meta">Left on an earlier list: {left.map((e) => e.name).join(", ")}</span>
+          <button type="button" className="btn-link" onClick={() => bringBack(left)}>
+            add {left.length === 1 ? "it" : `all ${left.length}`}
+          </button>
+        </div>
+      )}
+      {again.length > 0 && (
+        <div className="grocery-again" role="group" aria-label="Add again">
+          <span className="item-meta">Add again:</span>
+          {again.slice(0, 10).map((e) => (
+            <button key={e.id} type="button" className="wp-option" onClick={() => bringBack([e])}>
+              + {e.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grocery-actions">
         <span className="grocery-total">{grocerySummary(list)}</span>

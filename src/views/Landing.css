@@ -207,6 +207,34 @@
   }
 }
 
+/* What was just added to the Brain Dump, under the box */
+.just-added-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 12px 4px 22px;
+  font-size: 13.5px;
+}
+
+.just-added-check {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.just-added-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.just-added-where {
+  color: var(--muted);
+}
+
+.just-added-row a {
+  color: var(--accent-text);
+}
+
 /* Customize, above the widgets */
 .dash-toolbar {
   display: flex;

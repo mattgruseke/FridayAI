@@ -8,7 +8,7 @@
   min-width: 0;
 }
 
-/* Flag and Lock, shown only while adding (tasks-add--active), before Add on a computer
+/* Due date, Flag and Lock, shown only while adding (tasks-add--active), before Add on a computer
    and on their own line under the box on a phone. */
 .tasks-add-extras {
   display: none;
@@ -27,6 +27,19 @@
 
 .tasks-add-extras .tasks-add-select {
   width: 160px;
+  min-width: 0;
+}
+
+.tasks-add-due {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tasks-add-due .input {
+  width: auto;
   min-width: 0;
 }
 
@@ -385,6 +398,18 @@ body.dark-mode .task-tone--urgent {
 @media (max-width: 600px) {
   .tasks-toolbar {
     flex-basis: 100%;
+    min-width: 0;
+  }
+
+  /* Gives way first, so the ⋯ menu stays on screen. */
+  .tasks-filter {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .tasks-toolbar .view-toggle,
+  .tasks-more {
+    flex-shrink: 0;
   }
 
   .tasks-more {
@@ -398,11 +423,20 @@ body.dark-mode .task-tone--urgent {
   .tasks-add-extras {
     order: 3;
     flex-basis: 100%;
+    flex-wrap: wrap;
   }
 
   .tasks-add-extras .tasks-add-select {
     flex: 1;
     width: auto;
+  }
+
+  .tasks-add-due {
+    flex-basis: 100%;
+  }
+
+  .tasks-add-due .input {
+    flex: 1;
   }
 
   /* Kanban and Matrix cards, a little tighter */

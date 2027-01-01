@@ -7,6 +7,11 @@ export const WHATS_NEW: Release[] = [
   {
     date: "2026-12-31",
     items: [
+      { title: "A grocery list of its own", body: "Food → Grocery list. It fills in from the week's meals, takes household things like detergent, and offers to bring back what was left on an earlier list." },
+      { title: "Quicker tasks", body: "Set a due date as you add a task, and filter the list to Overdue to see what's late." },
+      { title: "See where it went", body: "Jot something down on the Dashboard and it shows right under the box, with Undo." },
+      { title: "Tap what needs sorting", body: "Each line under Still to sort out in the Weekly plan opens the place to fix it." },
+      { title: "Start times count", body: "Your usual week now asks when you start work. When you leave home is optional." },
       { title: "Today, answered", body: "The top of the Dashboard now says when each of you is home, what's for dinner and who's making it, where the kids are and what's on today. Move it or hide it with Customize." },
       { title: "A short setup", body: "A few questions about who's at home, where you work, the kids' normal day and the house. Your weeks and your home's upkeep fill in from the answers. Change them any time from Profile → Household setup." },
       { title: "Room for one parent", body: "The weekly plan no longer needs two. Say so in setup, and add a partner whenever you like." },

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import api from "../api/client";
 import type { CalendarEvent, GroceryWeekDraft, Meal, MealInput, PlanDay } from "../api/client";
-import { addDays, formatDay, startOfWeek, weekDates } from "../config/familyCalendar";
-import { formatDate, today } from "../config/homeRecords";
+import { formatDay, startOfWeek, weekDates } from "../config/familyCalendar";
+import { today } from "../config/homeRecords";
 import {
   buildGroceryList,
   EXTRA_KINDS,
@@ -30,7 +30,6 @@ import {
 import type { MealCuisine, MealKind, MealMethod, TimeFilter } from "../config/meals";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
-import GroceryPanel from "./GroceryPanel";
 import MealForm from "./MealForm";
 import PlanMealPicker, { PlanDishPicker } from "./PlanMealPicker";
 import { Chips, toggleIn } from "./RestaurantForm";
@@ -41,13 +40,12 @@ import PageGuide from "../components/PageGuide";
 const TABS = [
   { id: "meals", label: "Meals" },
   { id: "extras", label: "Sides & desserts" },
-  { id: "groceries", label: "Groceries" },
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
 
-// Meals: meals for the week, sides and desserts to bring places, this week's
-// groceries. Meals and sides & desserts share one list of recipes. A meal only becomes a
+// Meals: meals for the week, and sides and desserts to bring places. Their groceries
+// are on /groceries. Meals and sides & desserts share one list of recipes. A meal only becomes a
 // task when you add it as one from its page; listing meals never makes tasks.
 const Food = () => {
   const now = today();
@@ -64,7 +62,6 @@ const Food = () => {
   const [times, setTimes] = useState<TimeFilter[]>([]);
   const [cuisines, setCuisines] = useState<MealCuisine[]>([]);
   const [planning, setPlanning] = useState<string | null>(null);
-  const [anchor, setAnchor] = useState(now);
   const { showToast, toastElement } = useToast();
 
   useEffect(() => {
@@ -148,9 +145,8 @@ const Food = () => {
       .map((d) => d.plan_on)
       .sort()[0];
 
-  const weekOf = startOfWeek(anchor);
-  const week = weeks.find((w) => w.week_of === weekOf);
-  const groceries = buildGroceryList({ dates: weekDates(anchor), days, meals, week, now });
+  const week = weeks.find((w) => w.week_of === startOfWeek(now));
+  const groceries = buildGroceryList({ dates: weekDates(now), days, meals, week, now });
 
   return (
     <div className="restaurants">
@@ -181,53 +177,7 @@ const Food = () => {
         </div>
       )}
 
-      {tab === "groceries" && status === "ready" && (
-        <div className="section">
-          <div className="fc-toolbar">
-            <div className="fc-nav">
-              <button
-                type="button"
-                className="record-secondary fc-arrow"
-                aria-label="Previous week"
-                onClick={() => setAnchor((a) => addDays(a, -7))}
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                className="record-secondary fc-arrow"
-                aria-label="Next week"
-                onClick={() => setAnchor((a) => addDays(a, 7))}
-              >
-                ›
-              </button>
-              <button type="button" className="record-secondary" onClick={() => setAnchor(now)}>
-                This week
-              </button>
-              <span className="fc-title">Week of {formatDate(weekOf)}</span>
-            </div>
-            <Link className="fc-task-link" href={`/calendar?view=plan&week=${weekOf}`}>
-              Open the weekly plan
-            </Link>
-          </div>
-          <GroceryPanel
-            key={weekOf}
-            weekOf={weekOf}
-            week={week}
-            list={groceries}
-            onChange={(next) =>
-              setWeeks((prev) =>
-                prev.some((w) => w.week_of === next.week_of)
-                  ? prev.map((w) => (w.week_of === next.week_of ? next : w))
-                  : [...prev, next]
-              )
-            }
-            showToast={showToast}
-          />
-        </div>
-      )}
-
-      {(tab === "meals" || isExtras) && status !== "failed" && (
+      {status !== "failed" && (
         <>
           {isExtras && (
             <p className="page-sub food-tab-intro">
@@ -241,9 +191,9 @@ const Food = () => {
                 + Add {isExtras ? "side or dessert" : "meal"}
               </button>
               {status === "ready" && groceries.dinners.length + groceries.dishes.length > 0 && (
-                <button type="button" className="btn-link" onClick={() => setTab("groceries")}>
+                <Link href="/groceries" className="btn-link">
                   This week&apos;s groceries: {grocerySummary(groceries)}
-                </button>
+                </Link>
               )}
             </div>
           )}

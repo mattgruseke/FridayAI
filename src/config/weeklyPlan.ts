@@ -235,7 +235,7 @@ export const saveUsualWeek = (
   for (const { id: parent_id } of parents) {
     const next = places[parent_id].filter(({ weekdays, work }) => {
       const kind = locations.find((l) => l.id === work.location_id)?.kind;
-      return kind && (weekdays.length > 0 || (kind === "commute" && (work.leave_at || work.home_at)));
+      return kind && (weekdays.length > 0 || (kind === "commute" && (work.leave_at || work.start || work.home_at)));
     });
     const current = usualWeekOn(parent_id, from, settings);
     if (next.length === 0 && current.length === 0) continue;
@@ -303,7 +303,7 @@ export const homeAnswer = (
             : null;
     return { main: "Working from home", detail: hours };
   }
-  const leaves = leave_at ? `leaves ${formatTime(leave_at)}` : null;
+  const leaves = leave_at ? `leaves ${formatTime(leave_at)}` : start ? `starts ${formatTime(start)}` : null;
   if (home_at) return { main: `Home ${formatTime(home_at)}`, detail: [location.name, leaves].filter(Boolean).join(", ") };
   return { main: end ? `${location.name}, until ${formatTime(end)}` : location.name, detail: leaves };
 };
@@ -314,8 +314,8 @@ const workIssues = (
   work: PlannerWork | undefined,
   location: PlannerLocation | undefined
 ): string[] =>
-  work && location?.kind === "commute" && !(work.leave_at && work.home_at)
-    ? [`${name}'s leave and home times for ${location.name} aren't set`]
+  work && location?.kind === "commute" && !((work.leave_at || work.start) && work.home_at)
+    ? [`${name}'s times for ${location.name} aren't set`]
     : [];
 
 // ─── Childcare and the parents' own day ────────────────────────────────────
@@ -333,8 +333,9 @@ export const careContext = (
     const kind = settings.locations.find((l) => l.id === work.location_id)?.kind;
     if (kind === "off") return [{ start: 0, end: endOfDay }];
     if (kind !== "commute") return [];
+    const leaves = work.leave_at ?? work.start;
     return [
-      ...(work.leave_at ? [{ start: 0, end: toMinutes(work.leave_at) }] : []),
+      ...(leaves ? [{ start: 0, end: toMinutes(leaves) }] : []),
       ...(work.home_at ? [{ start: toMinutes(work.home_at), end: endOfDay }] : []),
     ];
   });
@@ -432,6 +433,9 @@ const dinnerIssues = (
   return issues;
 };
 
+// Something to sort out, and which part of the day fixes it.
+export type DayIssue = { text: string; part: "work" | "kids" | "dinner" };
+
 // Everything about a day that's missing or doesn't add up.
 export const dayIssues = ({
   date,
@@ -447,13 +451,14 @@ export const dayIssues = ({
   care: DayPlan;
   schedules: ChildcareSchedule[];
   people: ChildcarePerson[];
-}): string[] => {
+}): DayIssue[] => {
+  const as = (part: DayIssue["part"], list: string[]) => list.map((text) => ({ text, part }));
   const parentName = (id: ParentId) => settings.parents.find((p) => p.id === id)?.name ?? "Parent";
   const locationOf = (id: string | null | undefined) => settings.locations.find((l) => l.id === id);
   const work = workOn(date, day, settings);
   return [
-    ...settings.parents.flatMap(({ id, name }) => workIssues(name, work[id], locationOf(work[id]?.location_id))),
-    ...childcareIssues(date, work, care, schedules, people, settings),
-    ...dinnerIssues(day, settings.parents, parentName),
+    ...as("work", settings.parents.flatMap(({ id, name }) => workIssues(name, work[id], locationOf(work[id]?.location_id)))),
+    ...as("kids", childcareIssues(date, work, care, schedules, people, settings)),
+    ...as("dinner", dinnerIssues(day, settings.parents, parentName)),
   ];
 };

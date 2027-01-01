@@ -31,6 +31,7 @@ import {
   FLAGS,
   flagLabel,
   isPressing,
+  isOverdue,
   isUrgent,
   STATUS_LABELS,
 } from "../config/tasks";
@@ -44,7 +45,7 @@ import "./TaskList.css";
 
 const STATUSES = Object.keys(STATUS_LABELS) as ItemStatus[];
 
-export type StatusFilter = ItemStatus | "all";
+export type StatusFilter = ItemStatus | "all" | "overdue";
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -717,7 +718,8 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
   // An opened task stays put when its status changes, so picking Scheduled while
   // filtered to something else can still ask for a date.
   const visible = open.filter(
-    (i) => filter === "all" || i.status === filter || i.id === expandedId
+    (i) =>
+      filter === "all" || (filter === "overdue" ? isOverdue(i) : i.status === filter) || i.id === expandedId
   );
 
   // Numbered by each row's place among all open items, even with a filter on.
@@ -918,7 +920,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
       ) : visible.length === 0 ? (
         <div className="list-item">
           <div className="item-content">
-            <div className="item-title muted">No open items match this filter</div>
+            <div className="item-title muted">{filter === "overdue" ? "Nothing overdue" : "No open items match this filter"}</div>
           </div>
         </div>
       ) : (

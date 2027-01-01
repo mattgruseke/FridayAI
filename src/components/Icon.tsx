@@ -99,6 +99,13 @@ const ICONS = {
   ),
 
   // Help & support and controls
+  cart: (
+    <>
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="18" cy="20" r="1.5" />
+      <path d="M2 3h3l2.6 12.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6" />
+    </>
+  ),
   help: (
     <>
       <circle cx="12" cy="12" r="10" />

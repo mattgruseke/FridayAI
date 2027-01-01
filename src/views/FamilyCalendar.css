@@ -701,8 +701,24 @@
   cursor: pointer;
 }
 
+.wp-issue-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
 .wp-issue-text {
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--danger);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wp-issue-text:hover {
+  text-decoration: underline;
 }
 
 .wp-grid {

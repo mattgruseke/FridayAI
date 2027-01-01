@@ -32,7 +32,7 @@ export const WorkFields = ({
   );
   const details = [
     work.commute,
-    work.start && `from ${formatTime(work.start)}`,
+    kind === "home" && work.start && `from ${formatTime(work.start)}`,
     work.end && `until ${formatTime(work.end)}`,
   ].filter(Boolean);
 
@@ -40,8 +40,9 @@ export const WorkFields = ({
     <div className="uw-times">
       {kind === "commute" && (
         <div className="uw-main-times">
-          {timeField("Leave by", "leave_at")}
-          {timeField("Home by", "home_at")}
+          {timeField("Leave home (optional)", "leave_at")}
+          {timeField("Start work", "start")}
+          {timeField("Back home", "home_at")}
         </div>
       )}
       <details className="uw-details">
@@ -62,7 +63,7 @@ export const WorkFields = ({
               />
             </Field>
           )}
-          {timeField("Start work", "start")}
+          {kind === "home" && timeField("Start work", "start")}
           {timeField("Finish work", "end")}
         </div>
       </details>

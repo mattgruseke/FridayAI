@@ -80,6 +80,7 @@ export const siteConfig = {
       items: [
         { href: "/restaurants", label: "Restaurants", icon: "utensils" },
         { href: "/food", label: "Meals", icon: "pot" },
+        { href: "/groceries", label: "Grocery list", icon: "cart" },
       ],
     },
   ] satisfies NavGroup[],

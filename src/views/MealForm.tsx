@@ -5,7 +5,7 @@ import type { FormEvent } from "react";
 import type { Meal, MealIngredient, MealInput } from "../api/client";
 import {
   formatMinutes,
-  INGREDIENT_GROUPS,
+  RECIPE_GROUPS,
   isOnHandGroup,
   linkSource,
   MEAL_CUISINES,
@@ -200,7 +200,7 @@ const MealForm = ({
           Pantry items and spices are assumed to be on hand, so they only go on the grocery order if you say you&apos;re
           out.
         </p>
-        {INGREDIENT_GROUPS.map((group) => {
+        {RECIPE_GROUPS.map((group) => {
           const rows = form.ingredients.filter((row) => row.group === group.id);
           return (
             <div key={group.id} className="meal-form-group">

@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import api from "../api/client";
+import type { DumpItem } from "../api/client";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
 import { COUNTS_EVENT } from "@/config/lists";
@@ -32,6 +34,8 @@ const Landing = () => {
   const mounted = useHasMounted();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  // What you've just added, shown under the box so it's clear it landed.
+  const [added, setAdded] = useState<DumpItem[]>([]);
   const [customizing, setCustomizing] = useState(false);
   const { showToast, toastElement } = useToast();
   const { layout, setLayout } = useDashboardLayout();
@@ -49,7 +53,7 @@ const Landing = () => {
     if (!text.trim() || saving) return;
     setSaving(true);
     try {
-      await api.lists.dump.create({
+      const item = await api.lists.dump.create({
         text: text.trim(),
         state: "open",
         sorted_as: null,
@@ -59,11 +63,21 @@ const Landing = () => {
       });
       setText("");
       window.dispatchEvent(new Event(COUNTS_EVENT));
-      showToast("Saved to your Brain Dump.", "success");
+      setAdded((prev) => [item, ...prev].slice(0, 3));
     } catch (err) {
       showToast(getErrorMessage(err), "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const undoCapture = async (item: DumpItem) => {
+    try {
+      await api.lists.dump.delete(item.id);
+      setAdded((prev) => prev.filter((i) => i.id !== item.id));
+      window.dispatchEvent(new Event(COUNTS_EVENT));
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
     }
   };
 
@@ -102,6 +116,23 @@ const Landing = () => {
           </svg>
         </button>
       </form>
+
+      <div className="just-added" role="status">
+        {added.map((item) => (
+          <div key={item.id} className="just-added-row">
+            <span className="just-added-check" aria-hidden="true">
+              ✓
+            </span>
+            <span className="just-added-text">
+              {item.text} <span className="just-added-where">is in your Brain Dump</span>
+            </span>
+            <Link href="/brain-dump">Sort</Link>
+            <button type="button" className="btn-link" aria-label={`Undo adding ${item.text}`} onClick={() => undoCapture(item)}>
+              undo
+            </button>
+          </div>
+        ))}
+      </div>
 
       <SetupCard />
 

@@ -64,13 +64,14 @@ export async function GET(request: Request) {
 }
 
 // POST /api/items
-// Body: { title: string, flag?: ItemFlag | null, notes?: string | null, is_private?: boolean }
+// Body: { title: string, flag?: ItemFlag | null, notes?: string | null, is_private?: boolean,
+//         due_on?: string | null }
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { user, errorResponse } = await requireUser();
   if (errorResponse) return errorResponse;
 
-  const { title, flag = null, notes = null, is_private = false } = await request.json();
+  const { title, flag = null, notes = null, is_private = false, due_on = null } = await request.json();
   if (typeof title !== "string" || !title.trim()) {
     return jsonResponse({ message: "Title is required" }, 400);
   }
@@ -82,9 +83,17 @@ export async function POST(request: Request) {
     return jsonResponse({ message: "Notes can be at most 5000 characters" }, 400);
   }
 
+  if (due_on !== null && !isRealDate(due_on)) return jsonResponse({ message: "Invalid date" }, 400);
+
   try {
     return jsonResponse(
-      await createTask(user!.id, { title: title.trim(), flag, notes: notes?.trim() || null, isPrivate: is_private === true }),
+      await createTask(user!.id, {
+        title: title.trim(),
+        flag,
+        notes: notes?.trim() || null,
+        isPrivate: is_private === true,
+        dueOn: due_on,
+      }),
       201
     );
   } catch (err) {

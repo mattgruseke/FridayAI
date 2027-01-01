@@ -13,7 +13,8 @@ export const createTask = async (
     flag = null,
     notes,
     isPrivate = false,
-  }: { title: string; flag?: ItemFlag | null; notes: string | null; isPrivate?: boolean }
+    dueOn = null,
+  }: { title: string; flag?: ItemFlag | null; notes: string | null; isPrivate?: boolean; dueOn?: string | null }
 ): Promise<Item> => {
   // Tasks no longer have an area; "none" fills the old column.
   const category = "none" as const;
@@ -32,7 +33,7 @@ export const createTask = async (
       scheduled_on: null,
       scheduled_time: null,
       provider_id: null,
-      due_on: null,
+      due_on: dueOn,
       created_at: new Date().toISOString(),
       completed_at: null,
       sort_order: Math.max(0, ...localStore.items.map((i) => i.sort_order)) + 1,
@@ -45,7 +46,7 @@ export const createTask = async (
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("items")
-    .insert({ user_id: userId, title, category, flag, notes, is_private: isPrivate })
+    .insert({ user_id: userId, title, category, flag, notes, is_private: isPrivate, ...(dueOn ? { due_on: dueOn } : {}) })
     .select("*")
     .single();
   if (error) throw error;

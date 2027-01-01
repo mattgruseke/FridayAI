@@ -289,6 +289,14 @@
   margin-right: 0;
 }
 
+.grocery-again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+}
+
 .grocery-actions {
   display: flex;
   flex-wrap: wrap;
@@ -332,8 +340,11 @@
 }
 
 .wp-groceries-head .btn-link {
-  margin-left: auto;
   padding: 0;
+}
+
+.wp-groceries-head button.btn-link {
+  margin-left: auto;
 }
 
 .wp-grocery-state--due {

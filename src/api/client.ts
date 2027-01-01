@@ -210,11 +210,12 @@ export const itemsAPI = {
       flag = null,
       notes = null,
       is_private = false,
-    }: { flag?: ItemFlag | null; notes?: string | null; is_private?: boolean } = {}
+      due_on = null,
+    }: { flag?: ItemFlag | null; notes?: string | null; is_private?: boolean; due_on?: string | null } = {}
   ) =>
     fetchAPI<Item>("/items", {
       method: "POST",
-      body: JSON.stringify({ title, flag, notes, is_private }),
+      body: JSON.stringify({ title, flag, notes, is_private, due_on }),
     }),
 
   update: (

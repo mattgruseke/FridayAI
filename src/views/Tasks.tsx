@@ -24,6 +24,7 @@ import {
   FLAGS,
   flagForBox,
   flagLabel,
+  isOverdue,
   needsSorting,
   NOT_CATEGORIZED,
   SORTING_EVENT,
@@ -243,11 +244,12 @@ const Tasks = () => {
   const [defaultView, setDefaultView] = useState<View>("list");
   const [title, setTitle] = useState("");
   const [newFlag, setNewFlag] = useState<string>(NO_FLAG);
+  const [newDue, setNewDue] = useState("");
   const [lockNew, setLockNew] = useState(false);
   const [adding, setAdding] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
-  // Flag and Lock show beside the add box only while you're adding something.
+  // Due date, Flag and Lock show beside the add box only while you're adding something.
   const [addActive, setAddActive] = useState(false);
   const [askDate, setAskDate] = useState<Item | null>(null);
   const [date, setDate] = useState("");
@@ -408,11 +410,13 @@ const Tasks = () => {
       const created = await api.items.create(title, {
         flag: newFlag === NO_FLAG ? null : (newFlag as ItemFlag),
         is_private: lockNew,
+        due_on: newDue || null,
       });
       setItems((prev) => [...prev, created]);
       setTitle("");
       setLockNew(false);
       setNewFlag(NO_FLAG);
+      setNewDue("");
       showToast(created.flag ? `Added as ${flagLabel(created.flag)}` : "Added. Flag it when you know how much it matters.");
     } catch (err) {
       showToast(getErrorMessage(err), "error");
@@ -492,6 +496,7 @@ const Tasks = () => {
                   onChange={(e) => setFilter(e.target.value as StatusFilter)}
                 >
                   <option value="all">All {open.length}</option>
+                  <option value="overdue">Overdue {open.filter(isOverdue).length}</option>
                   {ITEM_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {STATUS_LABELS[s]} {open.filter((i) => i.status === s).length}
@@ -529,6 +534,10 @@ const Tasks = () => {
               {adding ? "Adding..." : "Add"}
             </button>
             <div className="tasks-add-extras">
+              <label className="tasks-add-due">
+                <span>Due</span>
+                <input className="input" type="date" value={newDue} onChange={(e) => setNewDue(e.target.value)} />
+              </label>
               <select className="input tasks-add-select" aria-label="Flag" value={newFlag} onChange={(e) => setNewFlag(e.target.value)}>
                 <option value={NO_FLAG}>Flag...</option>
                 {FLAGS.map((f) => (

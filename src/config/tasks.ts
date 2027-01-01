@@ -35,6 +35,12 @@ export const daysUntilDue = (item: Pick<Item, "due_on">, now = today()) => {
   return Math.round((fromDateString(item.due_on).getTime() - fromDateString(now).getTime()) / 86_400_000);
 };
 
+// Past its due date and not done. Worked out from the date, so nobody has to mark it.
+export const isOverdue = (item: Pick<Item, "due_on" | "done">) => {
+  const days = daysUntilDue(item);
+  return !item.done && days !== null && days < 0;
+};
+
 // Due within a week (or overdue) makes a task urgent.
 export const URGENT_WITHIN_DAYS = 7;
 // Due within 3 days (or overdue) makes it stand out in bold.

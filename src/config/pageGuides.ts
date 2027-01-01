@@ -13,7 +13,8 @@ export type PageGuideId =
   | "maintenance"
   | "providers"
   | "restaurants"
-  | "meals";
+  | "meals"
+  | "groceries";
 
 export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = {
   dashboard: {
@@ -30,7 +31,7 @@ export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = 
   },
   tasks: {
     lead: "Things to get done.",
-    body: "Flag how much each task matters and give it a due date when it has one. Tap the colored pill under a task to change where it stands, or tap its name for everything else. List shows everything, Kanban sorts tasks by where they stand, and Matrix by urgent and important. To always open on a view, tap ⋯.",
+    body: "Flag how much each task matters and give it a due date when it has one. Anything late shows under Overdue in the filter. Tap the colored pill under a task to change where it stands, or tap its name for everything else. List shows everything, Kanban sorts tasks by where they stand, and Matrix by urgent and important. To always open on a view, tap ⋯.",
   },
   goals: {
     lead: "Things you've committed to.",
@@ -62,6 +63,10 @@ export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = 
   },
   meals: {
     lead: "The meals you actually make.",
-    body: "Save each meal with its ingredients, then pick meals for the week in the Weekly plan. Groceries turns the week's meals into a shopping list. Sides & desserts are the things you bring to someone else's house.",
+    body: "Save each meal with its ingredients, then pick meals for the week in the Weekly plan. Their ingredients land on your Grocery list. Sides & desserts are the things you bring to someone else's house.",
+  },
+  groceries: {
+    lead: "One shopping list for the house.",
+    body: "Pick meals in the Weekly plan and their ingredients show up here. Add anything else you need, from milk to laundry detergent. Tick what you already have, then copy the list to order or take to the store.",
   },
 };

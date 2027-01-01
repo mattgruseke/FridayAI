@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import api from "../api/client";
 import type { DumpItem, Entry, Item, MaintenanceItem, MaintenanceService } from "../api/client";
+import { COUNTS_EVENT } from "../config/lists";
 import { addMonths, dueState, formatDate } from "../config/homeRecords";
 import "./WeekCards.css";
 
@@ -27,13 +28,22 @@ const Card = ({ title, more, children }: { title: string; more: { href: string; 
 
 const Note = ({ children }: { children: React.ReactNode }) => <p className="week-loading">{children}</p>;
 
-function useLoad<T>(load: () => Promise<T>) {
+// Loads once, and again whenever the page fires `reloadOn`.
+function useLoad<T>(load: () => Promise<T>, reloadOn?: string) {
   const [value, setValue] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    load()
-      .then(setValue)
-      .catch(() => setFailed(true));
+    const run = () =>
+      load()
+        .then((loaded) => {
+          setValue(loaded);
+          setFailed(false);
+        })
+        .catch(() => setFailed(true));
+    run();
+    if (!reloadOn) return;
+    window.addEventListener(reloadOn, run);
+    return () => window.removeEventListener(reloadOn, run);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return { value, failed };
@@ -145,7 +155,7 @@ export const GoalsCard = () => {
 
 // ── Brain Dump: what's waiting to be sorted ──
 export const BrainDumpCard = () => {
-  const { value: items, failed } = useLoad<DumpItem[]>(() => api.lists.dump.getAll());
+  const { value: items, failed } = useLoad<DumpItem[]>(() => api.lists.dump.getAll(), COUNTS_EVENT);
   const waiting = (items ?? [])
     .filter((i) => i.state === "open")
     .sort((a, b) => b.created_at.localeCompare(a.created_at));

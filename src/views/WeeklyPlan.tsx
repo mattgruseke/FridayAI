@@ -407,6 +407,7 @@ const SUGGESTIONS_SHOWN = 4;
 
 const DayEditor = ({
   date,
+  target,
   row,
   settings,
   care,
@@ -420,6 +421,7 @@ const DayEditor = ({
   showToast,
 }: {
   date: string;
+  target: DayTarget;
   row: PlanDay | undefined;
   settings: PlannerSettingsInput;
   care: DayPlan;
@@ -444,10 +446,12 @@ const DayEditor = ({
   const [note, setNote] = useState(row?.note ?? "");
   const [saving, setSaving] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
+  const dinnerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-  }, []);
+    if (target.part === "dinner") dinnerRef.current?.scrollIntoView({ block: "center" });
+    else ref.current?.scrollIntoView({ block: "nearest" });
+  }, [target]);
 
   // Only what's different from the usual week is saved, so the rest keeps following it.
   const changedWork = () => {
@@ -561,23 +565,25 @@ const DayEditor = ({
         </div>
       </div>
 
-      <DinnerEditor
-        dinner={dinner}
-        settings={settings}
-        meals={dinnerMeals}
-        suggestions={suggestDinners({
-          date,
-          day: { work, dinner },
-          settings,
-          meals: dinnerMeals,
-          days,
-          excludeIds: weekDates(date).flatMap((d) => {
-            const id = days.find((row) => row.plan_on === d)?.dinner?.meal_id;
-            return id && d !== date ? [id] : [];
-          }),
-        }).slice(0, SUGGESTIONS_SHOWN)}
-        onChange={setDinner}
-      />
+      <div ref={dinnerRef}>
+        <DinnerEditor
+          dinner={dinner}
+          settings={settings}
+          meals={dinnerMeals}
+          suggestions={suggestDinners({
+            date,
+            day: { work, dinner },
+            settings,
+            meals: dinnerMeals,
+            days,
+            excludeIds: weekDates(date).flatMap((d) => {
+              const id = days.find((row) => row.plan_on === d)?.dinner?.meal_id;
+              return id && d !== date ? [id] : [];
+            }),
+          }).slice(0, SUGGESTIONS_SHOWN)}
+          onChange={setDinner}
+        />
+      </div>
 
       {(extras.length > 0 || dishes.length > 0) && (
         <div className="wp-editor-section">
@@ -747,7 +753,9 @@ const CareCell = ({
   );
 };
 
-type Panel = "usual" | { date: string } | null;
+// `part` is where in the day to start: dinner is a scroll down.
+type DayTarget = { date: string; part?: "dinner" };
+type Panel = "usual" | DayTarget | null;
 
 const WeeklyPlan = ({
   showToast,
@@ -876,6 +884,12 @@ const WeeklyPlan = ({
 
   const openDate = typeof panel === "object" && panel !== null ? panel.date : null;
 
+  const groceriesRef = useRef<HTMLDivElement>(null);
+  const openGroceries = () => {
+    setGroceriesOpen(true);
+    requestAnimationFrame(() => groceriesRef.current?.scrollIntoView({ block: "nearest" }));
+  };
+
   const handleDaySaved = (saved: PlanDay, goToNextDay: boolean) => {
     setDays((prev) =>
       prev.some((d) => d.id === saved.id) ? prev.map((d) => (d.id === saved.id ? saved : d)) : [...prev, saved]
@@ -959,6 +973,7 @@ const WeeklyPlan = ({
             <DayEditor
               key={openDate}
               date={openDate}
+              target={panel as DayTarget}
               row={dayByDate.get(openDate)}
               settings={settings}
               care={careOf(openDate)}
@@ -1001,7 +1016,20 @@ const WeeklyPlan = ({
                       >
                         {shortDay(date)} {Number(date.slice(8))}
                       </button>
-                      <span className="wp-issue-text">{list.join(" · ")}</span>
+                      <span className="wp-issue-items">
+                        {list.map(({ text, part }) => (
+                          <button
+                            key={text}
+                            type="button"
+                            className="wp-issue-text"
+                            onClick={() =>
+                              part === "kids" ? onEditChildcare(date) : setPanel(part === "dinner" ? { date, part } : { date })
+                            }
+                          >
+                            {text}
+                          </button>
+                        ))}
+                      </span>
                     </li>
                   ))}
                   {groceryIssue && (
@@ -1010,11 +1038,13 @@ const WeeklyPlan = ({
                         type="button"
                         className="wp-issue-day"
                         aria-label="Open this week's groceries"
-                        onClick={() => setGroceriesOpen(true)}
+                        onClick={openGroceries}
                       >
                         Shop
                       </button>
-                      <span className="wp-issue-text">{groceryIssue}</span>
+                      <button type="button" className="wp-issue-text" onClick={openGroceries}>
+                        {groceryIssue}
+                      </button>
                     </li>
                   )}
                 </ul>
@@ -1024,7 +1054,7 @@ const WeeklyPlan = ({
             ))}
 
           {hasUpcomingDays && (
-            <div className="wp-groceries">
+            <div className="wp-groceries" ref={groceriesRef}>
               <div className="wp-groceries-head">
                 <span className="fc-subhead">Groceries</span>
                 {groceries.status === "empty" && <span className="item-meta">No meals picked yet</span>}
@@ -1046,6 +1076,9 @@ const WeeklyPlan = ({
                 <button type="button" className="btn-link" aria-expanded={groceriesOpen} onClick={() => setGroceriesOpen((o) => !o)}>
                   {groceriesOpen ? "hide list" : "review list"}
                 </button>
+                <Link href={`/groceries?week=${weekOf}`} className="btn-link">
+                  open full list
+                </Link>
               </div>
               {groceriesOpen && (
                 <GroceryPanel
@@ -1053,6 +1086,7 @@ const WeeklyPlan = ({
                   weekOf={weekOf}
                   week={groceryWeek}
                   list={groceries}
+                  weeks={groceryWeeks}
                   onChange={(next) =>
                     setGroceryWeeks((prev) =>
                       prev.some((w) => w.week_of === next.week_of)

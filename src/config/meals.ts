@@ -1,7 +1,7 @@
 // Options and logic for meals, and the grocery list and dinner suggestions built from them.
 // Shared by the UI and /api/meals and /api/groceries.
 
-import type { GroceryWeekDraft, Meal, MealInput, PlanDay, PlannerSettingsInput } from "@/api/client";
+import type { GroceryExtra, GroceryWeekDraft, Meal, MealInput, PlanDay, PlannerSettingsInput } from "@/api/client";
 import { formatTime, fromMinutes, toMinutes } from "./familyCalendar";
 import { formatDate, fromDateString } from "./homeRecords";
 
@@ -50,7 +50,11 @@ export const INGREDIENT_GROUPS = [
   { id: "grocery", label: "Other groceries" },
   { id: "pantry", label: "Pantry" },
   { id: "spices", label: "Spices" },
+  { id: "household", label: "Household" }, // detergent, a light fixture: only ever added by hand
 ] as const;
+
+// What a recipe can call for.
+export const RECIPE_GROUPS = INGREDIENT_GROUPS.filter((g) => g.id !== "household");
 
 export type MealKind = (typeof MEAL_KINDS)[number]["id"];
 export type MealMethod = (typeof MEAL_METHODS)[number]["id"];
@@ -266,6 +270,29 @@ export const buildGroceryList = ({
       : "empty";
 
   return { dinners, dishes, toBuy, onHand, needed, addedSinceOrder, status };
+};
+
+// Things added by hand in earlier weeks, to put back on this one. `left` never got
+// bought: not ticked off or ordered in the latest earlier week with extras. `again` is
+// everything else, newest first.
+export const earlierExtras = (weeks: GroceryWeekDraft[], weekOf: string) => {
+  const names = new Set((weeks.find((w) => w.week_of === weekOf)?.extras ?? []).map((e) => groceryKey(e.name)));
+  const earlier = weeks
+    .filter((w) => w.week_of < weekOf && w.extras.length > 0)
+    .sort((a, b) => b.week_of.localeCompare(a.week_of));
+  const left: GroceryExtra[] = [];
+  const again: GroceryExtra[] = [];
+  earlier.forEach((week, i) => {
+    for (const extra of week.extras) {
+      const name = groceryKey(extra.name);
+      if (names.has(name)) continue;
+      names.add(name);
+      const key = `extra:${extra.id}`;
+      const bought = week.have.includes(key) || week.ordered_keys.includes(key);
+      (i === 0 && !bought ? left : again).push(extra);
+    }
+  });
+  return { left, again };
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
