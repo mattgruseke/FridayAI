@@ -18,7 +18,7 @@ export type PageGuideId =
 export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = {
   dashboard: {
     lead: "Your home base.",
-    body: "A quick look at today and the week ahead: the weather, what's coming up, who has the kids and what's for dinner. Type into the box to drop a thought straight into your Brain Dump. Tap Customize to choose which cards show and in what order.",
+    body: "Today's answers come first: when each of you is home, what's for dinner, who has the kids and what's on. The weather and the week ahead follow. Type into the box to drop a thought straight into your Brain Dump. Tap Customize to choose which cards show and in what order.",
   },
   "brain-dump": {
     lead: "Your catch-all.",

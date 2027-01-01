@@ -11,6 +11,7 @@ import type { WidgetId } from "@/config/dashboard";
 import { useDashboardLayout } from "@/hooks/useDashboardLayout";
 import WeatherCard from "../components/WeatherCard";
 import { ChildcareCard, ComingUpCard, DinnersCard, useWeekData } from "../components/WeekCards";
+import TodayCard from "../components/TodayCard";
 import { BrainDumpCard, GoalsCard, TasksCard, UpkeepCard } from "../components/DashboardCards";
 import CustomizeDashboard from "../components/CustomizeDashboard";
 import PageGuide from "../components/PageGuide";
@@ -24,7 +25,7 @@ import { useHasMounted } from "../hooks/useHasMounted";
 const greetingFor = (hour: number) =>
   hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
-const WEEK_WIDGETS: WidgetId[] = ["coming_up", "childcare", "dinners"];
+const WEEK_WIDGETS: WidgetId[] = ["today", "coming_up", "childcare", "dinners"];
 
 const Landing = () => {
   const { user, fullName } = useAuth();
@@ -36,7 +37,9 @@ const Landing = () => {
   const { layout, setLayout } = useDashboardLayout();
 
   const shown = layout.order.filter((id) => !layout.hidden.includes(id));
-  // The three week widgets share one load, made only if any of them is shown.
+  // With Today showing, the week widgets start at tomorrow.
+  const skipToday = shown.includes("today");
+  // Today and the week widgets share one load, made only if any of them is shown.
   const week = useWeekData(shown.some((id) => WEEK_WIDGETS.includes(id)));
 
   const name = fullName.split(" ")[0] || user?.email?.split("@")[0] || "there";
@@ -65,10 +68,11 @@ const Landing = () => {
   };
 
   const widgets: Record<WidgetId, () => ReactNode> = {
+    today: () => <TodayCard week={week} />,
     weather: () => <WeatherCard />,
-    coming_up: () => <ComingUpCard week={week} />,
-    childcare: () => <ChildcareCard week={week} />,
-    dinners: () => <DinnersCard week={week} />,
+    coming_up: () => <ComingUpCard week={week} skipToday={skipToday} />,
+    childcare: () => <ChildcareCard week={week} skipToday={skipToday} />,
+    dinners: () => <DinnersCard week={week} skipToday={skipToday} />,
     tasks: () => <TasksCard />,
     upkeep: () => <UpkeepCard />,
     goals: () => <GoalsCard />,

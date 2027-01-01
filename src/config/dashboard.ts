@@ -1,8 +1,9 @@
 // The Dashboard's widgets, and each person's choice of which to show and in what order
 // (Customize on the Dashboard). The order here is the default; a widget added later
-// shows up at the end of everyone's list with its default on/off.
+// shows up at the end of everyone's list with its default on/off (Today goes to the top).
 
 export const DASHBOARD_WIDGETS = [
+  { id: "today", label: "Today", blurb: "When you're each home, dinner, the kids and what's on", defaultOn: true },
   { id: "weather", label: "Weather", blurb: "Today and the next few days", defaultOn: true },
   { id: "coming_up", label: "This week's calendar", blurb: "Events, synced calendars and scheduled tasks", defaultOn: true },
   { id: "childcare", label: "Who has the kids", blurb: "Each day's coverage, and any gaps", defaultOn: true },
@@ -33,7 +34,11 @@ export const normalizeLayout = (saved: unknown): DashboardLayout => {
   const added = DASHBOARD_WIDGETS.filter((w) => !order.includes(w.id));
   const hidden = (Array.isArray(value.hidden) ? value.hidden : []).filter(isWidgetId);
   return {
-    order: [...order, ...added.map((w) => w.id)],
+    order: [
+      ...added.filter((w) => w.id === "today").map((w) => w.id),
+      ...order,
+      ...added.filter((w) => w.id !== "today").map((w) => w.id),
+    ],
     hidden: [...hidden, ...added.filter((w) => !w.defaultOn).map((w) => w.id)],
   };
 };

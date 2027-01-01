@@ -1,0 +1,106 @@
+/* ── Today's answers at the top of the Dashboard (see src/components/TodayCard.tsx) ── */
+.today-card {
+  border-top: 3px solid var(--accent);
+}
+
+.today-date {
+  margin-left: 6px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.today-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.week-head + .today-row {
+  border-top: none;
+}
+
+.today-label {
+  font-size: 13px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.today-row:hover .today-label {
+  color: var(--accent-text);
+}
+
+.today-answers,
+.today-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.today-line {
+  gap: 0;
+}
+
+.today-answers strong {
+  font-weight: 600;
+}
+
+.today-person {
+  display: grid;
+  grid-template-columns: minmax(56px, max-content) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.today-quiet,
+.today-time {
+  color: var(--muted);
+}
+
+.today-set {
+  color: var(--accent-text);
+}
+
+.today-open {
+  color: var(--danger);
+}
+
+.today-event {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.today-event .week-dot {
+  position: relative;
+  top: -1px;
+}
+
+@media (max-width: 600px) {
+  .today-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .today-label {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* On its own line, so a time doesn't break in the middle. */
+  .today-detail {
+    display: block;
+  }
+
+  .today-sep {
+    display: none;
+  }
+}

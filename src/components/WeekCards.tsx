@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import api from "../api/client";
 import type {
@@ -73,41 +73,137 @@ const EMPTY: Data = {
   settings: null,
 };
 
+type Source = keyof Data;
+const SOURCES = Object.keys(EMPTY) as Source[];
+
 export type WeekData = {
   start: string;
   dates: string[];
   data: Data;
   loaded: boolean;
+  // "ok" once a source has loaded, even if a later refresh fails: the older data stays up.
+  status: Partial<Record<Source, "ok" | "failed">>;
+  // Outside calendars that couldn't be read last time.
+  failedFeeds: string[];
 };
 
+const STALE_AFTER = 5 * 60 * 1000;
+
 export function useWeekData(enabled: boolean): WeekData {
-  const start = useMemo(() => today(), []);
-  const dates = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(start, i)), [start]);
-  const end = dates[dates.length - 1];
+  const [start, setStart] = useState(today);
+  // One more day than the cards show, for when they start at tomorrow.
+  const dates = useMemo(() => Array.from({ length: DAYS + 1 }, (_, i) => addDays(start, i)), [start]);
   const [data, setData] = useState<Data>(EMPTY);
-  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<WeekData["status"]>({});
+  const [failedFeeds, setFailedFeeds] = useState<string[]>([]);
+  const last = useRef({ at: 0, day: "", failed: false, busy: false });
 
   useEffect(() => {
-    if (!enabled || loaded) return;
-    // Each source on its own, so one that fails (say an outside calendar) doesn't
-    // blank the rest.
-    const merge = (part: Partial<Data>) => setData((prev) => ({ ...prev, ...part }));
-    const quiet = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-    Promise.all([
-      quiet(api.calendar.events.getAll(), []).then((events) => merge({ events })),
-      quiet(api.items.getAll({ upcoming: true }), []).then((tasks) => merge({ tasks })),
-      quiet(api.calendar.feeds.getAll(), []).then((feeds) => merge({ feeds })),
-      quiet(api.calendar.feedEvents(start, end), { events: [], failed: [] }).then((r) => merge({ feedEvents: r.events })),
-      quiet(api.calendar.people.getAll(), []).then((people) => merge({ people })),
-      quiet(api.calendar.schedules.getAll(), []).then((schedules) => merge({ schedules })),
-      quiet(api.calendar.overrides.getAll(), []).then((overrides) => merge({ overrides })),
-      quiet(api.planner.days.getAll(), []).then((planDays) => merge({ planDays })),
-      quiet(api.planner.settings.getAll(), []).then((rows) => merge({ settings: rows[0] ?? null })),
-    ]).finally(() => setLoaded(true));
-  }, [enabled, loaded, start, end]);
+    if (!enabled) return;
 
-  return { start, dates, data, loaded };
+    const load = async () => {
+      const day = today();
+      last.current = { at: Date.now(), day, failed: false, busy: true };
+      setStart(day);
+      // Each source on its own, so one that fails or is slow (say an outside calendar)
+      // doesn't hold up the rest.
+      const get = async <K extends Source>(source: K, promise: Promise<Data[K]>) => {
+        try {
+          const value = await promise;
+          setData((prev) => ({ ...prev, [source]: value }));
+          setStatus((prev) => ({ ...prev, [source]: "ok" }));
+        } catch {
+          last.current.failed = true;
+          setStatus((prev) => ({ ...prev, [source]: prev[source] ?? "failed" }));
+        }
+      };
+      const getFeedEvents = async () => {
+        try {
+          const { events, failed } = await api.calendar.feedEvents(day, addDays(day, DAYS));
+          const ids = failed.map((f) => f.feed_id);
+          if (ids.length > 0) last.current.failed = true;
+          setFailedFeeds(ids);
+          // A calendar that couldn't be read keeps what it had.
+          setData((prev) => ({
+            ...prev,
+            feedEvents: [...events, ...prev.feedEvents.filter((e) => ids.includes(e.feed_id))],
+          }));
+          setStatus((prev) => ({ ...prev, feedEvents: "ok" }));
+        } catch {
+          last.current.failed = true;
+          setStatus((prev) => ({ ...prev, feedEvents: prev.feedEvents ?? "failed" }));
+        }
+      };
+      await Promise.all([
+        get("events", api.calendar.events.getAll()),
+        get("tasks", api.items.getAll({ upcoming: true })),
+        get("feeds", api.calendar.feeds.getAll()),
+        getFeedEvents(),
+        get("people", api.calendar.people.getAll()),
+        get("schedules", api.calendar.schedules.getAll()),
+        get("overrides", api.calendar.overrides.getAll()),
+        get("planDays", api.planner.days.getAll()),
+        get("settings", api.planner.settings.getAll().then((rows) => rows[0] ?? null)),
+      ]);
+      last.current.busy = false;
+    };
+
+    // Coming back to the app: reload after a while away, after a failure, or on a new day.
+    const refresh = () => {
+      const { at, day, failed, busy } = last.current;
+      if (busy || document.visibilityState !== "visible") return;
+      if (failed || day !== today() || Date.now() - at > STALE_AFTER) load();
+    };
+    // Left open past midnight.
+    const timer = setInterval(() => {
+      if (last.current.day !== today()) refresh();
+    }, 60000);
+
+    if (last.current.at === 0) load();
+    else refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [enabled]);
+
+  return { start, dates, data, loaded: SOURCES.every((s) => status[s]), status, failedFeeds };
 }
+
+// The seven days a card shows: from tomorrow when the Today card has today covered.
+const cardDates = (dates: string[], skipToday: boolean) => (skipToday ? dates.slice(1) : dates.slice(0, DAYS));
+
+// Everything on the calendar on a date: all-day first, then by time.
+export const linesOn = (date: string, data: Data): Line[] => {
+  const feedColor = new Map(data.feeds.map((f) => [f.id, f.color]));
+  const lines: Line[] = [
+    ...holidaysOn(date).map((title) => ({ key: `h-${title}`, time: null, title })),
+    ...data.events
+      .filter((e) => e.event_on === date)
+      .map((e) => ({ key: `e-${e.id}`, time: e.start_time?.slice(0, 5) ?? null, title: e.title })),
+    ...data.feedEvents
+      .filter((e) => e.date === date && feedColor.has(e.feed_id))
+      .map((e) => ({ key: `f-${e.id}`, time: e.start_time, title: e.title, color: feedColor.get(e.feed_id) })),
+    ...data.tasks
+      .filter((t) => !t.done && calendarDate(t) === date)
+      .map((t) => ({ key: `t-${t.id}`, time: t.scheduled_time?.slice(0, 5) ?? null, title: t.title })),
+  ];
+  return lines.sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+};
+
+// The kids' day on a date, around the parents' own.
+export const careOn = (date: string, data: Data) =>
+  planFor(
+    date,
+    data.schedules,
+    data.overrides,
+    careContext(date, data.planDays.find((d) => d.plan_on === date), data.settings)
+  );
+
+type CardProps = { week: WeekData; skipToday?: boolean };
 
 const Loading = ({ title }: { title: string }) => (
   <section className="week-card">
@@ -119,31 +215,9 @@ const Loading = ({ title }: { title: string }) => (
 );
 
 // ── What's on ──
-export const ComingUpCard = ({ week }: { week: WeekData }) => {
-  const { start, dates, data, loaded } = week;
-  const end = dates[dates.length - 1];
-  const linesByDate = useMemo(() => {
-    const map = new Map<string, Line[]>();
-    const add = (date: string, line: Line) => {
-      if (date < start || date > end) return;
-      map.set(date, [...(map.get(date) ?? []), line]);
-    };
-    for (const date of dates) holidaysOn(date).forEach((title) => add(date, { key: `h-${title}`, time: null, title }));
-    for (const e of data.events) add(e.event_on, { key: `e-${e.id}`, time: e.start_time?.slice(0, 5) ?? null, title: e.title });
-    const feedColor = new Map(data.feeds.map((f) => [f.id, f.color]));
-    for (const e of data.feedEvents) {
-      if (feedColor.has(e.feed_id)) {
-        add(e.date, { key: `f-${e.id}`, time: e.start_time, title: e.title, color: feedColor.get(e.feed_id) });
-      }
-    }
-    for (const t of data.tasks) {
-      const date = calendarDate(t);
-      if (date && !t.done) add(date, { key: `t-${t.id}`, time: t.scheduled_time?.slice(0, 5) ?? null, title: t.title });
-    }
-    // All-day first, then by time.
-    map.forEach((lines) => lines.sort((a, b) => (a.time ?? "").localeCompare(b.time ?? "")));
-    return map;
-  }, [data, dates, start, end]);
+export const ComingUpCard = ({ week, skipToday = false }: CardProps) => {
+  const { start, data, loaded } = week;
+  const dates = cardDates(week.dates, skipToday);
 
   if (!loaded) return <Loading title="Coming up" />;
 
@@ -156,7 +230,7 @@ export const ComingUpCard = ({ week }: { week: WeekData }) => {
         </Link>
       </div>
       {dates.map((date) => {
-        const lines = linesByDate.get(date) ?? [];
+        const lines = linesOn(date, data);
         return (
           <div key={date} className={`week-row${date === start ? " week-row--today" : ""}`}>
             <span className="week-day">{dayLabel(date, start)}</span>
@@ -179,15 +253,9 @@ export const ComingUpCard = ({ week }: { week: WeekData }) => {
 };
 
 // ── Who has the kids ──
-export const ChildcareCard = ({ week }: { week: WeekData }) => {
-  const { start, dates, data, loaded } = week;
-  const careOn = (date: string) =>
-    planFor(
-      date,
-      data.schedules,
-      data.overrides,
-      careContext(date, data.planDays.find((d) => d.plan_on === date), data.settings)
-    );
+export const ChildcareCard = ({ week, skipToday = false }: CardProps) => {
+  const { start, data, loaded } = week;
+  const dates = cardDates(week.dates, skipToday);
 
   if (!loaded) return <Loading title="Who has the kids" />;
 
@@ -216,9 +284,9 @@ export const ChildcareCard = ({ week }: { week: WeekData }) => {
   return (
     <section className="week-card">
       {head}
-      <KidsNow plan={careOn(start)} people={data.people} />
+      {!skipToday && <KidsNow plan={careOn(start, data)} people={data.people} />}
       {dates.map((date) => {
-        const care = careOn(date);
+        const care = careOn(date, data);
         const gaps = gapsIn(care);
         const unplanned = childcareUnplanned(date, care, data.schedules);
         return (
@@ -247,8 +315,9 @@ export const ChildcareCard = ({ week }: { week: WeekData }) => {
 };
 
 // ── Dinner ──
-export const DinnersCard = ({ week }: { week: WeekData }) => {
-  const { start, dates, data, loaded } = week;
+export const DinnersCard = ({ week, skipToday = false }: CardProps) => {
+  const { start, data, loaded } = week;
+  const dates = cardDates(week.dates, skipToday);
   const dayByDate = useMemo(() => new Map(data.planDays.map((d) => [d.plan_on, d])), [data.planDays]);
   const parentName = (id: string | null) => data.settings?.parents.find((p) => p.id === id)?.name ?? null;
 
@@ -258,7 +327,7 @@ export const DinnersCard = ({ week }: { week: WeekData }) => {
     <section className="week-card">
       <div className="week-head">
         <h2 className="week-title">Dinners</h2>
-        <Link href={`/calendar?view=plan&week=${startOfWeek(start)}`} className="week-more">
+        <Link href={`/calendar?view=plan&week=${startOfWeek(dates[0])}`} className="week-more">
           Weekly plan →
         </Link>
       </div>

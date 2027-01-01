@@ -7,6 +7,7 @@ export const WHATS_NEW: Release[] = [
   {
     date: "2026-12-31",
     items: [
+      { title: "Today, answered", body: "The top of the Dashboard now says when each of you is home, what's for dinner and who's making it, where the kids are and what's on today. Move it or hide it with Customize." },
       { title: "A short setup", body: "A few questions about who's at home, where you work, the kids' normal day and the house. Your weeks and your home's upkeep fill in from the answers. Change them any time from Profile → Household setup." },
       { title: "Room for one parent", body: "The weekly plan no longer needs two. Say so in setup, and add a partner whenever you like." },
     ],

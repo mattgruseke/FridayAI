@@ -276,6 +276,38 @@ export const workLines = ({ commute, leave_at, start, end, home_at }: PlannerWor
   return lines;
 };
 
+// When a parent is home on a date, for the Dashboard's Today card: "Home 6:30 PM", with
+// "Stamford, leaves 7:10 AM" beside it. Null when they haven't set a usual week yet.
+export const homeAnswer = (
+  parent: ParentId,
+  date: string,
+  day: PlanDay | undefined,
+  settings: PlannerSettingsInput
+): { main: string; detail: string | null } | null => {
+  const work = workOn(date, day, settings)[parent];
+  const location = settings.locations.find((l) => l.id === work?.location_id);
+  if (!work || !location) {
+    const hasUsualWeek = settings.standard_days.some((s) => s.parent_id === parent && s.weekdays);
+    return hasUsualWeek ? { main: "No work planned", detail: null } : null;
+  }
+  if (location.kind === "off") return { main: "Off today", detail: null };
+  const { leave_at, start, end, home_at } = work;
+  if (location.kind === "home") {
+    const hours =
+      start && end
+        ? rangeLabel(toMinutes(start), toMinutes(end))
+        : start
+          ? `from ${formatTime(start)}`
+          : end
+            ? `until ${formatTime(end)}`
+            : null;
+    return { main: "Working from home", detail: hours };
+  }
+  const leaves = leave_at ? `leaves ${formatTime(leave_at)}` : null;
+  if (home_at) return { main: `Home ${formatTime(home_at)}`, detail: [location.name, leaves].filter(Boolean).join(", ") };
+  return { main: end ? `${location.name}, until ${formatTime(end)}` : location.name, detail: leaves };
+};
+
 // Days with no place picked aren't flagged: the plan just offers to set them.
 const workIssues = (
   name: string,
