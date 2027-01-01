@@ -2,7 +2,7 @@
 // hand over tidy ingredient lines; captions from Instagram and TikTok are free text, so
 // those are a best effort that gets checked in the form before saving.
 
-import type { MealIngredient } from "@/api/client";
+import type { MealIngredient, RecipeDraft } from "@/api/client";
 import type { IngredientGroup } from "./meals";
 
 const MAX_INGREDIENTS = 100;
@@ -84,7 +84,7 @@ const tidyAmount = (amount: string) =>
     .trim();
 
 const stripBullet = (line: string) =>
-  line.replace(/^(?:[\s*•·▪◦‣●○✔✓☑➡→>_-]|\p{Extended_Pictographic}|\uFE0F|\u200D)+/u, "").trim();
+  line.replace(/^(?:[\s*•·▪◦‣●○▢□☐✔✓☑➡→>_-]|\p{Extended_Pictographic}|\uFE0F|\u200D)+/u, "").trim();
 
 // Cut at a word, so a long line doesn't end halfway through one.
 const clip = (value: string, max: number) =>
@@ -147,7 +147,7 @@ const clipNotes = (text: string) =>
 
 // ─── Captions ─────────────────────────────────────────────────────────────────
 
-const INGREDIENT_HEADING = /^(?:the\s+)?(?:(?:recipe\s+)?ingredients?(?:\s+list)?|what\s+you(?:['’]?ll|\s+will)?\s+need|(?:all\s+)?you(?:['’]?ll|\s+will)?\s+need|shopping\s+list)\b/i;
+const INGREDIENT_HEADING = /^(?:the\s+)?(?:(?:recipe\s+)?ingredients?(?:\s+list)?|what\s+you(?:['’]?ll|\s+will)?\s+need|(?:all\s+)?you(?:['’]?ll|\s+will)?\s+need|shopping\s+list)(?:\b|(?=\d))/i;
 const STEP_HEADING = /^(?:the\s+)?(?:(?:cooking\s+)?(?:instructions?|directions?|method|steps|preparation)|how\s+to(?:\s+(?:make|cook|prepare)(?:\s+it)?)?|what\s+to\s+do)\s*(?:[:\-–—]|$)/i;
 const COOKING_VERB =
   /^(?:preheat|heat|cook|bake|boil|simmer|fry|air\s?fry|stir|saut[eé]|sear|roast|grill|mix|whisk|combine|blend|add|pour|place|put|cut|slice|dice|chop|season|marinate|coat|toss|layer|cover|remove|transfer|drain|serve|top|garnish|sprinkle|spread|brush|drizzle|start|begin|in\s+an?|using|once|when|then|next|let|set|bring|melt|shred|assemble|finish|repeat|make|take|turn|reduce|return|fold|knead|roll|arrange|refrigerate|chill|wash|peel|prepare|line|grease)\b/i;
@@ -156,6 +156,11 @@ const JUNK =
 const NOT_FOOD = /^\W*\d[\d.,]*\s*(?:k?cals?|calories|(?:g\s+)?(?:protein|carbs?|fat|fib(?:er|re))|g\s+(?:protein|carbs?|fat)|min(?:ute)?s?|hours?|hrs?|servings?|people|million|followers|views|likes|ingredients?|minute|%|x\b)/i;
 const STARTS_WITH_AMOUNT = new RegExp(`^(?:${AMOUNT}|${WORD_AMOUNT}\\s)`, "i");
 const NUMBERED = /^(?:step\s*)?\d{1,2}\s*(?:[.):]|️?⃣)\s*(?=\D)/i;
+
+// Bits of a web page that come along when someone copies a recipe off it.
+const PAGE_BITS =
+  /^(?:[\d/½.]+\s*x\s*)+$|^(?:cook mode|prevent (?:your )?screen|original recipe|us customary|metric|units?\b|scale\b|print|save|rate|jump to|add photo|photo|advertisement|dotdash|deselect|keep screen|local offers|oops|this recipe was developed|the ingredient list now|note that not all|step\s*\d+$)|food studios|\bphoto by\b|^[\w. ]+ \/ [\w. ]+$/i;
+const AFTER_RECIPE = /^(?:(?:recipe\s+|cook['’]?s\s+)?(?:notes?|tips?)|nutrition(?:al)?(?:\s+(?:facts|info(?:rmation)?))?|reviews?|comments?|video|equipment|i made it|did you make)\b.{0,40}$/i;
 
 const stripTags = (text: string) => text.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, "$1");
 
@@ -214,6 +219,16 @@ export type CaptionRecipe = {
   steps: string[];
 };
 
+// "Prep Time: 1 hr 10 mins" → 70. On a copied page the label and the time are often on
+// separate lines.
+const minutesIn = (text: string, label: string) => {
+  const match = text.match(
+    new RegExp(`\\b${label}(?:\\s+time)?\\s*:?\\s*(?:(\\d{1,2})\\s*h(?:ou)?rs?\\.?)?\\s*(?:(\\d{1,3})\\s*min)?`, "i")
+  );
+  const minutes = Number(match?.[1] ?? 0) * 60 + Number(match?.[2] ?? 0);
+  return minutes > 0 && minutes <= 2880 ? minutes : null;
+};
+
 const servingsIn = (text: string) => {
   const match =
     text.match(/\b(?:serves|servings?|makes|feeds|yields?)\s*:?\s*(?:about\s+)?(\d{1,2})(?!\s*(?:g|oz|ml|cups?|cals?|min)\b)/i) ??
@@ -222,11 +237,15 @@ const servingsIn = (text: string) => {
   return count >= 1 && count <= 100 ? count : null;
 };
 
-export const parseCaption = (caption: string): CaptionRecipe => {
+// `pasted` is text someone copied off a recipe page: it brings bits of the page with it,
+// and may be only the ingredients, with no heading.
+export const parseCaption = (caption: string, pasted = false): CaptionRecipe => {
   const text = stripTags(caption.replace(/\r\n?/g, "\n").replace(/https?:\/\/\S+/g, " ")).replace(/[ \t\u00a0]+/g, " ").trim();
   const flat = text.length > 80 && (text.match(/\n/g)?.length ?? 0) < 2;
   const amountsLast = flat && putsAmountsLast(text);
   const lines = (flat ? restoreLines(text, amountsLast) : text).split("\n");
+
+  const labelsInCaps = pasted && (text.match(/\p{Ll}/gu)?.length ?? 0) > text.length / 2;
 
   const listed: string[] = [];
   const loose: string[] = []; // amounts seen before any "Ingredients" heading
@@ -259,9 +278,16 @@ export const parseCaption = (caption: string): CaptionRecipe => {
     const numbered = NUMBERED.test(rawLine.trim());
     const line = numbered ? rawLine.trim() : stripBullet(rawLine);
     if (!/[\p{L}]/u.test(line)) continue;
+    if (pasted && AFTER_RECIPE.test(line) && part === "steps") break;
+    if (pasted && PAGE_BITS.test(line)) continue;
+    // "MARINADE" is a label for part of the dish, unless everything's in capitals.
+    if (labelsInCaps && part === "ingredients" && !/[\p{Ll}\d]/u.test(line) && !STEP_HEADING.test(line)) continue;
+    if (pasted && part === "intro" && loose.length >= 2) part = "ingredients";
 
     if (INGREDIENT_HEADING.test(line) && (line.length < 60 || /^[^.]{0,40}[:\-–]/.test(line))) {
       part = "ingredients";
+      // Numbers above the heading on a copied page are ratings and the like.
+      if (pasted) loose.length = 0;
       // "You need: chicken, potatoes and carrots" lists them right there.
       const rest = line.match(/[:\-–]\s*(.+)$/)?.[1];
       if (!rest || /\b(?:makes|serves|servings)\b/i.test(rest)) continue;
@@ -309,10 +335,35 @@ export const parseCaption = (caption: string): CaptionRecipe => {
 
   // A stray line starting with a number isn't a recipe; a few of them are.
   const found = listed.length > 0 ? [...loose, ...listed] : loose.length >= 3 ? loose : [];
+  // Only directions, with no heading or numbers to go by.
+  if (pasted && found.length === 0 && steps.length === 0) {
+    lines.map(stripBullet).filter((line) => COOKING_VERB.test(line)).forEach(addStep);
+  }
+  // Pasted text may start straight in on the ingredients, and "1 lb beef" isn't a name.
+  const start = lines.findIndex(
+    (line) => INGREDIENT_HEADING.test(stripBullet(line)) || STEP_HEADING.test(stripBullet(line)) || STARTS_WITH_AMOUNT.test(stripBullet(line))
+  );
+  const nameLines = pasted ? lines.slice(0, Math.max(start, 0)).filter((line) => !PAGE_BITS.test(stripBullet(line))) : lines;
   return {
-    name: captionName(lines.join("\n")),
+    name: captionName(nameLines.join("\n")),
     servings: servingsIn(text),
     ingredients: parseIngredients(found),
     steps,
+  };
+};
+
+export const recipeFromText = (text: string, pasted = false): RecipeDraft => {
+  const { name, servings, ingredients, steps } = parseCaption(text, pasted);
+  const prep = minutesIn(text, "prep");
+  const total = minutesIn(text, "total");
+  const cook = minutesIn(text, "cook(?:ing)?") ?? (total != null && total > (prep ?? 0) ? total - (prep ?? 0) : null);
+  return {
+    name,
+    cuisine: null,
+    prep_minutes: prep,
+    cook_minutes: cook,
+    servings,
+    ingredients,
+    notes: numberedSteps(steps),
   };
 };

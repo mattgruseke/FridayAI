@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import api from "../api/client";
-import type { Meal, MealIngredient, MealInput } from "../api/client";
+import type { Meal, MealIngredient, MealInput, RecipeDraft } from "../api/client";
 import {
   formatMinutes,
   RECIPE_GROUPS,
@@ -16,6 +16,7 @@ import {
   normalizeLink,
 } from "../config/meals";
 import type { IngredientGroup, MealCuisine, MealKind, MealMethod } from "../config/meals";
+import { recipeFromText } from "../config/recipeText";
 import { getErrorMessage } from "../lib/errors";
 import { Chips, toggleIn } from "./RestaurantForm";
 
@@ -92,6 +93,8 @@ const MealForm = ({
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pasting, setPasting] = useState(false); // offered when a link can't be read
+  const [pasted, setPasted] = useState("");
   const linkId = useId();
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -116,42 +119,65 @@ const MealForm = ({
 
   const link = normalizeLink(form.recipe_url);
 
-  // Fills in the form from the link, to check over before saving. Whatever the page
-  // didn't say is left as it was.
+  // Fills in the form, to check over before saving. Whatever wasn't found is left as it was.
+  const fillIn = (recipe: RecipeDraft, from: "link" | "text") => {
+    const rows = recipe.ingredients.map((i) => newRow(i.group, i.name, i.quantity ?? ""));
+    const keep = (value: number | null, current: string) => (value != null ? String(value) : current);
+    setForm((prev) => ({
+      ...prev,
+      // Pasted text only guesses at the name, so it doesn't replace one.
+      name: (from === "text" && prev.name.trim()) || (recipe.name ?? prev.name),
+      cuisine: recipe.cuisine ?? prev.cuisine,
+      prep: keep(recipe.prep_minutes, prev.prep),
+      cook: keep(recipe.cook_minutes, prev.cook),
+      servings: keep(recipe.servings, prev.servings),
+      ingredients: rows.length > 0 ? rows : prev.ingredients,
+      notes: recipe.notes ?? prev.notes,
+    }));
+    setPasting(false);
+    setPasted("");
+    setImported({
+      ok: true,
+      text:
+        rows.length === 0
+          ? "Got the directions. No ingredient list found, add them below."
+          : recipe.notes
+            ? "Filled in below. Check it over, then save."
+            : "Got the ingredients. No directions found, add them below if you like.",
+    });
+  };
+
+  const okToReplace = () =>
+    !(form.ingredients.some((i) => i.name.trim()) || form.notes.trim()) ||
+    window.confirm("Replace the ingredients and directions here with the ones from this recipe?");
+
   const handleImport = async () => {
-    if (!link) return;
-    const hasWork = form.ingredients.some((i) => i.name.trim()) || form.notes.trim();
-    if (hasWork && !window.confirm("Replace the ingredients and directions here with the ones from this link?")) return;
+    if (!link || !okToReplace()) return;
     setImporting(true);
     setImported(null);
+    setPasting(false);
     try {
-      const recipe = await api.meals.importLink(link);
-      const rows = recipe.ingredients.map((i) => newRow(i.group, i.name, i.quantity ?? ""));
-      const keep = (value: number | null, current: string) => (value != null ? String(value) : current);
-      setForm((prev) => ({
-        ...prev,
-        name: recipe.name ?? prev.name,
-        cuisine: recipe.cuisine ?? prev.cuisine,
-        prep: keep(recipe.prep_minutes, prev.prep),
-        cook: keep(recipe.cook_minutes, prev.cook),
-        servings: keep(recipe.servings, prev.servings),
-        ingredients: rows.length > 0 ? rows : prev.ingredients,
-        notes: recipe.notes ?? prev.notes,
-      }));
-      setImported({
-        ok: true,
-        text:
-          rows.length === 0
-            ? "Got the directions. No ingredient list found, add them below."
-            : recipe.notes
-              ? "Filled in below. Check it over, then save."
-              : "Got the ingredients. No directions found, add them below if you like.",
-      });
+      const result = await api.meals.importLink(link);
+      if (result.ok) {
+        fillIn(result.recipe, "link");
+      } else {
+        setImported({ ok: false, text: result.message });
+        setPasting(true);
+      }
     } catch (err) {
       setImported({ ok: false, text: getErrorMessage(err) });
     } finally {
       setImporting(false);
     }
+  };
+
+  const handlePasted = () => {
+    const recipe = recipeFromText(pasted, true);
+    if (recipe.ingredients.length === 0 && !recipe.notes) {
+      setImported({ ok: false, text: "Couldn't find ingredients or directions in that text. Try copying just those parts." });
+      return;
+    }
+    if (okToReplace()) fillIn(recipe, "text");
   };
 
   const minutesField = (key: "prep" | "cook", label: string) => {
@@ -189,6 +215,7 @@ const MealForm = ({
             onChange={(e) => {
               set("recipe_url", e.target.value);
               setImported(null);
+              setPasting(false);
             }}
             onKeyDown={(e) => {
               // Enter here means "get it", not "save a half-empty meal".
@@ -210,6 +237,22 @@ const MealForm = ({
             link && <span className="item-meta">{linkSource(link)} link</span>
           )}
         </div>
+        {pasting && (
+          <div className="meal-paste">
+            <textarea
+              className="input rf-textarea"
+              rows={6}
+              maxLength={50000}
+              value={pasted}
+              aria-label="Recipe text"
+              placeholder="Paste the ingredients and directions here"
+              onChange={(e) => setPasted(e.target.value)}
+            />
+            <button type="button" className="btn" disabled={!pasted.trim()} onClick={handlePasted}>
+              Sort it for me
+            </button>
+          </div>
+        )}
       </div>
 
       <label className="rf-field">

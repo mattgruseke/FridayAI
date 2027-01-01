@@ -19,6 +19,17 @@
   margin-bottom: 4px;
 }
 
+.meal-paste {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.meal-paste .input {
+  width: 100%;
+}
+
 .meal-import-row .input {
   flex: 1 1 220px;
   min-width: 0;

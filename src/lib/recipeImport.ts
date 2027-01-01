@@ -4,11 +4,23 @@
 
 import type { RecipeDraft } from "@/api/client";
 import type { MealCuisine } from "@/config/meals";
-import { numberedSteps, parseCaption, parseIngredients } from "@/config/recipeText";
-import { fetchPublicPage } from "@/lib/safeFetch";
+import { numberedSteps, parseIngredients, recipeFromText } from "@/config/recipeText";
+import { fetchPublicPage, PageStatusError } from "@/lib/safeFetch";
 
-// "blocked" means the page never opened; "empty" means it did, and had no recipe in it.
-export type ImportResult = { ok: true; recipe: RecipeDraft } | { ok: false; reason: "blocked" | "empty" };
+// "refused" means the site turned us away, "unreachable" that the page didn't open for
+// some other reason, and "empty" that it opened and had no recipe in it.
+export type ImportFailure = "refused" | "unreachable" | "empty";
+export type ImportResult = { ok: true; recipe: RecipeDraft } | { ok: false; reason: ImportFailure };
+
+// Login or payment needed, forbidden, too many requests, or blocked for legal reasons.
+const REFUSED = [401, 402, 403, 429, 451];
+
+// For the server log: which sites turn us away, and how. Only the site's name, never the
+// link or who pasted it.
+const failed = (reason: ImportFailure, host: string, detail: string): ImportResult => {
+  console.warn(`Recipe link ${reason}: ${host} (${detail})`);
+  return { ok: false, reason };
+};
 
 const ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", deg: "°", frac12: "½", frac14: "¼", frac34: "¾",
@@ -146,27 +158,16 @@ const tiktokCaption = (html: string) => {
   return isObject(node) && typeof node.desc === "string" ? node.desc : null;
 };
 
-const fromCaption = (caption: string): RecipeDraft => {
-  const { name, servings, ingredients, steps } = parseCaption(caption);
-  return {
-    name,
-    cuisine: null,
-    prep_minutes: null,
-    cook_minutes: null,
-    servings,
-    ingredients,
-    notes: numberedSteps(steps),
-  };
-};
-
 const isOn = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
 
 export const importRecipe = async (link: string): Promise<ImportResult> => {
   let page: { url: URL; html: string };
   try {
     page = await fetchPublicPage(link);
-  } catch {
-    return { ok: false, reason: "blocked" };
+  } catch (err) {
+    const refused = err instanceof PageStatusError && REFUSED.includes(err.status);
+    const detail = err instanceof Error ? err.message : "unknown";
+    return failed(refused ? "refused" : "unreachable", new URL(link).hostname, detail);
   }
 
   const host = page.url.hostname;
@@ -174,11 +175,13 @@ export const importRecipe = async (link: string): Promise<ImportResult> => {
   let recipe: RecipeDraft | null;
   if (social) {
     const caption = social(page.html);
-    if (caption == null) return { ok: false, reason: "blocked" };
-    recipe = fromCaption(caption);
+    if (caption == null) return failed("refused", host, "no caption shown");
+    recipe = recipeFromText(caption);
   } else {
     recipe = fromSite(page.html);
   }
 
-  return recipe && (recipe.ingredients.length > 0 || recipe.notes) ? { ok: true, recipe } : { ok: false, reason: "empty" };
+  return recipe && (recipe.ingredients.length > 0 || recipe.notes)
+    ? { ok: true, recipe }
+    : failed("empty", host, recipe ? "nothing readable in it" : "no recipe data");
 };

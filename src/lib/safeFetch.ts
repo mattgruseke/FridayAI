@@ -78,6 +78,15 @@ const checkUrl = (url: URL) => {
   if (isIP(url.hostname.replace(/^\[|\]$/g, ""))) throw new Error("Not a site name");
 };
 
+// The site answered, but not with the page.
+export class PageStatusError extends Error {
+  status: number;
+  constructor(status: number) {
+    super(`The site answered ${status}`);
+    this.status = status;
+  }
+}
+
 type Answer = { redirect: string } | { html: string };
 
 const openOnce = (url: URL, signal: AbortSignal) =>
@@ -97,8 +106,8 @@ const openOnce = (url: URL, signal: AbortSignal) =>
         },
       },
       (res) => {
-        const fail = (message: string) => {
-          reject(new Error(message));
+        const fail = (problem: string | Error) => {
+          reject(typeof problem === "string" ? new Error(problem) : problem);
           res.destroy();
         };
         res.on("error", reject);
@@ -109,7 +118,7 @@ const openOnce = (url: URL, signal: AbortSignal) =>
           res.destroy();
           return;
         }
-        if (status < 200 || status >= 300) return fail(`The site answered ${status}`);
+        if (status < 200 || status >= 300) return fail(new PageStatusError(status));
         if (!/html/i.test(res.headers["content-type"] ?? "")) return fail("Not a web page");
 
         const encoding = (res.headers["content-encoding"] ?? "").toLowerCase();

@@ -675,11 +675,13 @@ export type RecipeDraft = Pick<MealInput, "prep_minutes" | "cook_minutes" | "ser
   cuisine: MealCuisine | null;
 };
 
+export type RecipeImport = { ok: true; recipe: RecipeDraft } | { ok: false; message: string };
+
 export const mealsAPI = {
   ...recordsAPI<Meal, MealInput>("/meals"),
   // Reads a recipe link for the form; saves nothing.
   importLink: (url: string) =>
-    fetchAPI<RecipeDraft>("/meals/import", { method: "POST", body: JSON.stringify({ url }) }),
+    fetchAPI<RecipeImport>("/meals/import", { method: "POST", body: JSON.stringify({ url }) }),
 };
 export const groceriesAPI = recordsAPI<GroceryWeek, GroceryWeekInput>("/groceries");
 
