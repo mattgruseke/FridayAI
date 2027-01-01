@@ -7,6 +7,7 @@ export const WHATS_NEW: Release[] = [
   {
     date: "2026-12-31",
     items: [
+      { title: "Drop in a recipe link", body: "Adding a meal? Paste a link from a cooking site, Instagram or TikTok and tap Get recipe. The ingredients and directions fill in for you to check. On Instagram and TikTok, the recipe has to be written in the description." },
       { title: "A grocery list of its own", body: "Food → Grocery list. It fills in from the week's meals, takes household things like detergent, and offers to bring back what was left on an earlier list." },
       { title: "Quicker tasks", body: "Set a due date as you add a task, and filter the list to Overdue to see what's late." },
       { title: "See where it went", body: "Jot something down on the Dashboard and it shows right under the box, with Undo." },

@@ -63,7 +63,7 @@ export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = 
   },
   meals: {
     lead: "The meals you actually make.",
-    body: "Save each meal with its ingredients, then pick meals for the week in the Weekly plan. Their ingredients land on your Grocery list. Sides & desserts are the things you bring to someone else's house.",
+    body: "Save each meal with its ingredients, or paste a recipe link and tap Get recipe to fill them in. Then pick meals for the week in the Weekly plan. Their ingredients land on your Grocery list. Sides & desserts are the things you bring to someone else's house.",
   },
   groceries: {
     lead: "One shopping list for the house.",

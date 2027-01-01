@@ -669,7 +669,18 @@ export type GroceryWeek = {
 export type GroceryWeekInput = Omit<GroceryWeek, "id" | "created_at">;
 export type GroceryWeekDraft = GroceryWeekInput & { id?: string };
 
-export const mealsAPI = recordsAPI<Meal, MealInput>("/meals");
+// What could be read from a recipe link. Anything the page didn't say is null.
+export type RecipeDraft = Pick<MealInput, "prep_minutes" | "cook_minutes" | "servings" | "ingredients" | "notes"> & {
+  name: string | null;
+  cuisine: MealCuisine | null;
+};
+
+export const mealsAPI = {
+  ...recordsAPI<Meal, MealInput>("/meals"),
+  // Reads a recipe link for the form; saves nothing.
+  importLink: (url: string) =>
+    fetchAPI<RecipeDraft>("/meals/import", { method: "POST", body: JSON.stringify({ url }) }),
+};
 export const groceriesAPI = recordsAPI<GroceryWeek, GroceryWeekInput>("/groceries");
 
 // Brain Dump, Goals, Ideas and Notes, and links between things. Goals, ideas and notes

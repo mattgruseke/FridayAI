@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import api from "../api/client";
 import type { Meal, MealIngredient, MealInput } from "../api/client";
 import {
   formatMinutes,
@@ -15,6 +16,7 @@ import {
   normalizeLink,
 } from "../config/meals";
 import type { IngredientGroup, MealCuisine, MealKind, MealMethod } from "../config/meals";
+import { getErrorMessage } from "../lib/errors";
 import { Chips, toggleIn } from "./RestaurantForm";
 
 type IngredientRow = { rowId: number; name: string; quantity: string; group: IngredientGroup };
@@ -88,6 +90,9 @@ const MealForm = ({
     recipe_url: initial?.recipe_url ?? "",
   }));
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<{ ok: boolean; text: string } | null>(null);
+  const linkId = useId();
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -111,6 +116,44 @@ const MealForm = ({
 
   const link = normalizeLink(form.recipe_url);
 
+  // Fills in the form from the link, to check over before saving. Whatever the page
+  // didn't say is left as it was.
+  const handleImport = async () => {
+    if (!link) return;
+    const hasWork = form.ingredients.some((i) => i.name.trim()) || form.notes.trim();
+    if (hasWork && !window.confirm("Replace the ingredients and directions here with the ones from this link?")) return;
+    setImporting(true);
+    setImported(null);
+    try {
+      const recipe = await api.meals.importLink(link);
+      const rows = recipe.ingredients.map((i) => newRow(i.group, i.name, i.quantity ?? ""));
+      const keep = (value: number | null, current: string) => (value != null ? String(value) : current);
+      setForm((prev) => ({
+        ...prev,
+        name: recipe.name ?? prev.name,
+        cuisine: recipe.cuisine ?? prev.cuisine,
+        prep: keep(recipe.prep_minutes, prev.prep),
+        cook: keep(recipe.cook_minutes, prev.cook),
+        servings: keep(recipe.servings, prev.servings),
+        ingredients: rows.length > 0 ? rows : prev.ingredients,
+        notes: recipe.notes ?? prev.notes,
+      }));
+      setImported({
+        ok: true,
+        text:
+          rows.length === 0
+            ? "Got the directions. No ingredient list found, add them below."
+            : recipe.notes
+              ? "Filled in below. Check it over, then save."
+              : "Got the ingredients. No directions found, add them below if you like.",
+      });
+    } catch (err) {
+      setImported({ ok: false, text: getErrorMessage(err) });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const minutesField = (key: "prep" | "cook", label: string) => {
     const minutes = Number(form[key]);
     return (
@@ -133,6 +176,42 @@ const MealForm = ({
 
   return (
     <form className="rest-form" onSubmit={handleSubmit}>
+      <div className="rf-field">
+        <label className="rf-label" htmlFor={linkId}>
+          Link
+        </label>
+        <div className="meal-import-row">
+          <input
+            id={linkId}
+            className="input"
+            value={form.recipe_url}
+            placeholder="Paste a link from Instagram, TikTok or a cooking site"
+            onChange={(e) => {
+              set("recipe_url", e.target.value);
+              setImported(null);
+            }}
+            onKeyDown={(e) => {
+              // Enter here means "get it", not "save a half-empty meal".
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (link && !importing) handleImport();
+            }}
+          />
+          <button type="button" className="btn" disabled={!link || importing} onClick={handleImport}>
+            {importing ? "Getting it..." : "Get recipe"}
+          </button>
+        </div>
+        <div role="status">
+          {imported ? (
+            <span className={`item-meta${imported.ok ? "" : " fc-gap-text"}`}>{imported.text}</span>
+          ) : link === undefined ? (
+            <span className="fc-gap-text item-meta">That doesn&apos;t look like a link yet</span>
+          ) : (
+            link && <span className="item-meta">{linkSource(link)} link</span>
+          )}
+        </div>
+      </div>
+
       <label className="rf-field">
         <span className="rf-label">Name *</span>
         <input
@@ -142,18 +221,6 @@ const MealForm = ({
           placeholder={form.kind === "meal" ? "Chicken tacos" : form.kind === "side" ? "Corn salad" : "Pound cake"}
           onChange={(e) => set("name", e.target.value)}
         />
-      </label>
-
-      <label className="rf-field">
-        <span className="rf-label">Link</span>
-        <input
-          className="input"
-          value={form.recipe_url}
-          placeholder="Paste a link from Instagram, TikTok or a cooking site"
-          onChange={(e) => set("recipe_url", e.target.value)}
-        />
-        {link && <span className="item-meta">{linkSource(link)} link</span>}
-        {link === undefined && <span className="fc-gap-text item-meta">That doesn&apos;t look like a link yet</span>}
       </label>
 
       <div className="rf-field">
@@ -257,7 +324,7 @@ const MealForm = ({
         <span className="rf-label">Directions and notes</span>
         <textarea
           className="input rf-textarea"
-          rows={4}
+          rows={form.notes.length > 300 ? 12 : 4}
           value={form.notes}
           placeholder="How you make it, what the kid will actually eat..."
           onChange={(e) => set("notes", e.target.value)}
@@ -275,7 +342,7 @@ const MealForm = ({
       </label>
 
       <div className="rf-actions">
-        <button className="btn" type="submit" disabled={saving || !form.name.trim() || link === undefined}>
+        <button className="btn" type="submit" disabled={saving || importing || !form.name.trim() || link === undefined}>
           {saving ? "Saving..." : submitLabel}
         </button>
         <button className="btn-link" type="button" onClick={onCancel}>
