@@ -18,7 +18,6 @@ export const ROADMAP: RoadmapGroup[] = [
     label: "Planned",
     blurb: "On the list, in roughly this order.",
     items: [
-      { title: "Entertainment", body: "Movies, TV, books and podcasts you want to get to, sorted in from your Brain Dump like everything else." },
       { title: "Printable pages", body: "Save the week's plan, the grocery list or your home's history as a PDF to print or share." },
       { title: "Reminders on anything", body: "Set a reminder on a task or event and get a nudge by email or on your phone." },
       { title: "Kids Corner", body: "Kids' breakfasts, lunches and dinners, their activities, and childcare, in one place for households with kids." },

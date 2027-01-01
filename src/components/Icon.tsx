@@ -97,6 +97,31 @@ const ICONS = {
       <path d="m4 8 16-4M8.86 6.78l-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8" />
     </>
   ),
+  film: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M8 4v16M16 4v16M3 12h18M3 8h5M3 16h5M16 8h5M16 16h5" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M12 6.5C10.5 5 8 4.5 3 4.5v14c5 0 7.5 .5 9 2 1.5-1.5 4-2 9-2v-14c-5 0-7.5 .5-9 2z" />
+      <path d="M12 6.5v14" />
+    </>
+  ),
+  headphones: (
+    <>
+      <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+      <rect x="3" y="14" width="4" height="7" rx="1.5" />
+      <rect x="17" y="14" width="4" height="7" rx="1.5" />
+    </>
+  ),
+  play: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m10 8.5 5.5 3.5-5.5 3.5z" />
+    </>
+  ),
 
   // Help & support and controls
   cart: (

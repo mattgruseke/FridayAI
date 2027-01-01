@@ -195,7 +195,8 @@ const searchMovies = (query: string, limit: number) => {
   return key ? searchMoviesTmdb(query, limit, key) : searchMoviesWikipedia(query, limit);
 };
 
-const SOURCES: Record<MediaKind, (query: string, limit: number) => Promise<MediaMatch[]>> = {
+// Videos, articles and episodes come from a pasted link instead (lib/mediaLink.ts).
+const SOURCES: Partial<Record<MediaKind, (query: string, limit: number) => Promise<MediaMatch[]>>> = {
   tv: searchTv,
   movie: searchMovies,
   book: searchBooks,
@@ -208,11 +209,14 @@ const cache = new Map<string, { at: number; matches: MediaMatch[] }>();
 
 // With no type picked, looks for TV shows and movies, the usual case.
 export const searchMedia = async (query: string, kind: MediaKind | null): Promise<MediaMatch[]> => {
+  const source = kind ? SOURCES[kind] : null;
+  if (kind && !source) return [];
+
   const cacheKey = `${kind ?? "any"}|${query.toLowerCase()}`;
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.matches;
 
-  const searches = kind ? [SOURCES[kind](query, 4)] : [searchTv(query, 2), searchMovies(query, 2)];
+  const searches = source ? [source(query, 4)] : [searchTv(query, 2), searchMovies(query, 2)];
   const settled = await Promise.allSettled(searches);
   const lists = settled.map((s) => (s.status === "fulfilled" ? s.value : []));
   // Alternate between sources so the best of each comes first.

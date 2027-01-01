@@ -5,6 +5,13 @@ export type Release = { date: string; items: { title: string; body: string }[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    date: "2027-01-01",
+    items: [
+      { title: "Watch, Read and Listen", body: "Entertainment is here: movies, shows and videos, books and articles, podcasts and episodes, shared with your partner. Look up a title or paste a link, and filter by mood. You can sort things in from your Brain Dump too." },
+      { title: "A tidier sidebar", body: "Sections now run Home, Lists, House, Food, Entertainment." },
+    ],
+  },
+  {
     date: "2026-12-31",
     items: [
       { title: "Who's doing it", body: "Give a task to you or your partner, or leave it for either of you. Switch Tasks between Everyone, Mine and theirs. Top tasks on your Dashboard now shows yours and the ones for either of you." },

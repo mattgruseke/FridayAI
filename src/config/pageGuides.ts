@@ -14,7 +14,8 @@ export type PageGuideId =
   | "providers"
   | "restaurants"
   | "meals"
-  | "groceries";
+  | "groceries"
+  | "entertainment";
 
 export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = {
   dashboard: {
@@ -68,5 +69,9 @@ export const PAGE_GUIDES: Record<PageGuideId, { lead: string; body: string }> = 
   groceries: {
     lead: "One shopping list for the house.",
     body: "Pick meals in the Weekly plan and their ingredients show up here. Add anything else you need, from milk to laundry detergent. Tick what you already have, then copy the list to order or take to the store.",
+  },
+  entertainment: {
+    lead: "What to watch, read or listen to next.",
+    body: "Start typing a title and pick the match, or paste a link to a video, article or episode and the title fills in. Tap something to say where to find it and what mood it suits, then filter by mood when you have a free hour. Tick it off when you finish.",
   },
 };

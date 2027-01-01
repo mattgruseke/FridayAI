@@ -3,21 +3,35 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import api from "../api/client";
-import type { MediaMatch, WatchItem, WatchItemInput } from "../api/client";
+import type { MediaLink, MediaMatch, WatchItem, WatchItemInput } from "../api/client";
 import {
   ALL_PLATFORMS,
+  kindsOn,
+  linkKind,
+  linkPlatform,
   MEDIA_KINDS,
   mediaKind,
   platformsFor,
+  SHELVES,
+  shelfOf,
   UNKNOWN_PLATFORM,
   VIBES,
 } from "../config/entertainment";
-import type { MediaKind, Vibe } from "../config/entertainment";
+import type { MediaKind, Shelf, Vibe } from "../config/entertainment";
+import { linkSource, normalizeLink } from "../config/meals";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
+import PageGuide from "../components/PageGuide";
 import { Field } from "./HomeRecordFields";
 import "../components/TaskList.css";
 import "./Entertainment.css";
+
+// The link, when that's what is in the box. Plain words with a dot in them ("Mr. Robot",
+// "S.W.A.T") are titles, so it has to start like a web address.
+const linkIn = (value: string) => {
+  const text = value.trim();
+  return /^(https?:\/\/|www\.)\S+$/i.test(text) ? (normalizeLink(text) ?? null) : null;
+};
 
 type KindFilter = MediaKind | "all" | "unsorted";
 
@@ -78,14 +92,17 @@ const PlatformSelect = ({
   </select>
 );
 
+// With a shelf, only that page's types, plus the current one if it belongs elsewhere.
 const KindSelect = ({
   value,
   onChange,
   label,
+  shelf,
 }: {
   value: MediaKind | null;
   onChange: (kind: MediaKind | null) => void;
   label?: string;
+  shelf?: Shelf;
 }) => (
   <select
     className="input"
@@ -93,8 +110,8 @@ const KindSelect = ({
     value={value ?? ""}
     onChange={(e) => onChange((e.target.value || null) as MediaKind | null)}
   >
-    <option value="">{label ? `${label}?` : "Not sure"}</option>
-    {MEDIA_KINDS.map((k) => (
+    {(!shelf || SHELVES[shelf].newKind === null) && <option value="">{label ? `${label}?` : "Not sure"}</option>}
+    {MEDIA_KINDS.filter((k) => !shelf || k.shelf === shelf || k.id === value).map((k) => (
       <option key={k.id} value={k.id}>
         {k.label}
       </option>
@@ -137,6 +154,7 @@ const EntryForm = ({
   const [platform, setPlatform] = useState<string | null>(platformOf(item));
   const [vibes, setVibes] = useState<Vibe[]>(vibesOf(item));
   const [notes, setNotes] = useState(item.notes ?? "");
+  const [url, setUrl] = useState(item.url ?? "");
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -148,6 +166,7 @@ const EntryForm = ({
       media_kind: kind,
       platform,
       vibes,
+      url: url.trim() || null,
       notes: notes.trim() || null,
     });
     if (!saved) setSaving(false);
@@ -176,6 +195,17 @@ const EntryForm = ({
         <span className="record-label">Vibe</span>
         <VibePicker value={vibes} onChange={setVibes} />
       </div>
+      <Field label="Link" wide>
+        <input
+          className="input"
+          type="text"
+          inputMode="url"
+          maxLength={2000}
+          value={url}
+          placeholder="Where to open it, if it's online"
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </Field>
       <Field label="Notes" wide>
         <textarea
           className="input record-textarea"
@@ -206,12 +236,14 @@ const EntryRow = ({
   isOpen,
   onOpen,
   onToggle,
+  onSwitch,
   form,
 }: {
   item: WatchItem;
   isOpen: boolean;
   onOpen: () => void;
   onToggle: () => void;
+  onSwitch: (kind: MediaKind) => void;
   form: ReactNode;
 }) => {
   const kind = mediaKind(kindOf(item));
@@ -239,6 +271,22 @@ const EntryRow = ({
                 {v}
               </span>
             ))}
+            {item.url && (
+              <a className="ent-link" href={item.url} target="_blank" rel="noopener noreferrer">
+                {`Open on ${linkSource(item.url)}`}
+              </a>
+            )}
+            {/* A podcast that's on YouTube could go on either page. */}
+            {item.media_kind === "video" && (
+              <button type="button" className="ent-link" onClick={() => onSwitch("episode")}>
+                Move to Listen
+              </button>
+            )}
+            {item.media_kind === "episode" && item.platform === "YouTube" && (
+              <button type="button" className="ent-link" onClick={() => onSwitch("video")}>
+                Move to Watch
+              </button>
+            )}
             {item.notes && <span className="ent-note" title={item.notes}>{item.notes}</span>}
           </div>
         </div>
@@ -248,16 +296,21 @@ const EntryRow = ({
   );
 };
 
-// Movies, TV, books and podcasts to get to, grouped by where to find them.
-const Entertainment = () => {
+// One page of the Entertainment list: things to watch, read or listen to, grouped by
+// where to find them.
+const Entertainment = ({ shelf }: { shelf: Shelf }) => {
+  const page = SHELVES[shelf];
   const [items, setItems] = useState<WatchItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
-  const [newKind, setNewKind] = useState<MediaKind | null>(null);
+  const [newKind, setNewKind] = useState<MediaKind | null>(page.newKind);
   const [newPlatform, setNewPlatform] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [lookups, setLookups] = useState<MediaMatch[]>([]);
   const [searching, setSearching] = useState(false);
+  // A pasted link, once it's been read. The title box then holds its title.
+  const [link, setLink] = useState<MediaLink | null>(null);
+  const pasted = link ? null : linkIn(title);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [vibeFilter, setVibeFilter] = useState<Vibe[]>([]);
@@ -272,7 +325,7 @@ const Entertainment = () => {
         setItems(loaded);
         // A link from the Brain Dump (#watch-<id>) opens that entry.
         const target = window.location.hash.match(/^#watch-(.+)$/)?.[1];
-        const linked = target ? loaded.find((i) => i.id === target) : undefined;
+        const linked = target ? loaded.find((i) => i.id === target && shelfOf(i.media_kind) === shelf) : undefined;
         if (linked) {
           if (linked.done) setShowDone(true);
           setOpenId(linked.id);
@@ -290,7 +343,7 @@ const Entertainment = () => {
   // cancels the one before, so results never arrive out of order.
   useEffect(() => {
     const query = title.trim();
-    if (query.length < 3) {
+    if (query.length < 3 || link || pasted) {
       setLookups([]);
       setSearching(false);
       return;
@@ -313,7 +366,46 @@ const Entertainment = () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [title, newKind]);
+  }, [title, newKind, link, pasted]);
+
+  // Reads a pasted link and puts its title in the box. If the site won't say, the box
+  // empties for you to type one, and the link is kept either way.
+  useEffect(() => {
+    if (!pasted) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      api.media
+        .readLink(pasted)
+        // If the lookup itself fails, the link still counts; only the title is missing.
+        .catch((): MediaLink => ({
+          url: pasted,
+          source: linkSource(pasted),
+          title: null,
+          kind: linkKind(pasted),
+          platform: linkPlatform(pasted),
+          image_url: null,
+        }))
+        .then((found) => {
+          if (!current) return;
+          setLink(found);
+          setTitle(found.title ?? "");
+          setNewKind(found.kind === "unsure" ? null : (found.kind ?? page.linkKind));
+          setNewPlatform(found.platform);
+        });
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pasted]);
+
+  const clearLink = () => {
+    setLink(null);
+    setTitle("");
+    setNewKind(page.newKind);
+    setNewPlatform(null);
+  };
 
   const addItem = async (name: string, media: Partial<WatchItemInput>) => {
     setSaving(true);
@@ -324,6 +416,7 @@ const Entertainment = () => {
         platform: null,
         vibes: [],
         image_url: null,
+        url: null,
         notes: null,
         done: false,
         done_at: null,
@@ -332,7 +425,11 @@ const Entertainment = () => {
       setItems((prev) => [...prev, created]);
       setTitle("");
       setLookups([]);
+      setLink(null);
+      setNewKind(page.newKind);
       setNewPlatform(null);
+      const landed = shelfOf(created.media_kind);
+      if (landed !== shelf) showToast(`Added to ${SHELVES[landed].title}`);
       // Show it, even if a filter would have hidden it.
       setKindFilter("all");
       setVibeFilter([]);
@@ -346,8 +443,13 @@ const Entertainment = () => {
 
   const handleAdd = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!title.trim()) return;
-    addItem(title.trim(), { media_kind: newKind, platform: newPlatform });
+    if (!title.trim() || pasted) return;
+    addItem(title.trim(), {
+      media_kind: newKind,
+      platform: newPlatform,
+      url: link?.url ?? null,
+      image_url: link?.image_url ?? null,
+    });
   };
 
   // A picked match brings its own type, poster and platform. A platform picked by hand wins.
@@ -362,6 +464,8 @@ const Entertainment = () => {
     try {
       const updated = await api.watchlist.update(item.id, inputOf({ ...item, ...changes }));
       setItems((prev) => prev.map((i) => (i.id === item.id ? updated : i)));
+      const landed = shelfOf(updated.media_kind);
+      if (landed !== shelf) showToast(`Moved to ${SHELVES[landed].title}`);
       return true;
     } catch (err) {
       showToast(getErrorMessage(err), "error");
@@ -386,8 +490,9 @@ const Entertainment = () => {
     vibeFilter.every((v) => vibesOf(item).includes(v)) &&
     matchesSearch(item, search);
 
-  const open = items.filter((i) => !i.done);
-  const done = items.filter((i) => i.done);
+  const here = items.filter((i) => shelfOf(i.media_kind) === shelf);
+  const open = here.filter((i) => !i.done);
+  const done = here.filter((i) => i.done);
   const visible = open.filter(matches);
   const filtered = kindFilter !== "all" || vibeFilter.length > 0 || search.trim() !== "";
 
@@ -407,6 +512,7 @@ const Entertainment = () => {
       isOpen={openId === item.id}
       onOpen={() => setOpenId(openId === item.id ? null : item.id)}
       onToggle={() => save(item, { done: !item.done, done_at: item.done ? null : new Date().toISOString() })}
+      onSwitch={(kind) => save(item, { media_kind: kind })}
       form={
         <EntryForm
           item={item}
@@ -427,8 +533,9 @@ const Entertainment = () => {
       <div className="main">
         <div className="section">
           <div className="section-header">
-            <span>Entertainment</span>
+            <span>{page.title}</span>
           </div>
+          <PageGuide id="entertainment" />
 
           <form className="inline-form ent-add" onSubmit={handleAdd}>
             <input
@@ -437,22 +544,37 @@ const Entertainment = () => {
               value={title}
               maxLength={500}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Add a movie, show, book or podcast..."
+              placeholder={link && !link.title ? "Type its title..." : page.add}
               aria-label="New title"
             />
-            <KindSelect value={newKind} onChange={setNewKind} label="Type" />
+            <KindSelect value={newKind} onChange={setNewKind} label="Type" shelf={shelf} />
             <PlatformSelect kind={newKind} value={newPlatform} onChange={setNewPlatform} label="Platform" />
-            <button className="btn" type="submit" disabled={saving || !title.trim()}>
+            <button className="btn" type="submit" disabled={saving || !title.trim() || !!pasted}>
               {saving ? "Adding..." : "Add"}
             </button>
           </form>
 
-          {title.trim().length >= 3 && (lookups.length > 0 || searching) && (
+          {(pasted || link) && (
+            <div className="ent-pasted" aria-live="polite">
+              {pasted
+                ? "Reading the link..."
+                : link!.title
+                  ? `Link from ${link!.source}. Change the title if you like, then press Add.`
+                  : `Couldn't read the title from ${link!.source}. Type it above, then press Add. The link is kept.`}
+              {link && (
+                <button type="button" className="ent-link" onClick={clearLink}>
+                  remove link
+                </button>
+              )}
+            </div>
+          )}
+
+          {!pasted && !link && title.trim().length >= 3 && (lookups.length > 0 || searching) && (
             <div className="ent-matches" aria-live="polite">
               <div className="record-label">
                 {searching && lookups.length === 0
                   ? "Looking it up..."
-                  : `Pick one to add it${newKind ? "" : " (choose a Type to search books or podcasts)"}, or press Add to use what you typed`}
+                  : "Pick one to add it, or press Add to use what you typed"}
               </div>
               <div className="ent-match-row">
                 {lookups.map((m) => {
@@ -493,7 +615,7 @@ const Entertainment = () => {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder='Search, like "light netflix"'
+                placeholder={page.search}
                 aria-label="Search the list"
               />
               <div className="ent-chip-row" role="group" aria-label="Filter by type">
@@ -505,7 +627,7 @@ const Entertainment = () => {
                 >
                   All <span className="task-filter-count">{open.length}</span>
                 </button>
-                {MEDIA_KINDS.map((k) => (
+                {kindsOn(shelf).map((k) => (
                   <button
                     key={k.id}
                     type="button"
@@ -555,7 +677,7 @@ const Entertainment = () => {
             <div className="list-item">
               <div className="item-content">
                 <div className="item-title muted">Nothing on the list</div>
-                <div className="item-meta">Add something above, with where to watch, read or listen if you know it.</div>
+                <div className="item-meta">{page.empty}</div>
               </div>
             </div>
           ) : groups.length === 0 ? (

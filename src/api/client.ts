@@ -171,6 +171,7 @@ export type WatchItem = {
   platform: string | null; // null means unknown
   vibes: Vibe[];
   image_url: string | null; // poster or cover, from the title search
+  url?: string | null; // where to open it (supabase/watch-read-listen.sql)
   notes: string | null;
   done: boolean;
   done_at: string | null;
@@ -190,7 +191,18 @@ export type MediaMatch = {
   image_url: string | null;
 };
 
+// What a pasted link says about itself (src/lib/mediaLink.ts).
+export type MediaLink = {
+  url: string;
+  source: string; // "nytimes.com", for showing
+  title: string | null; // null when the site won't say
+  kind: MediaKind | "unsure" | null;
+  platform: string;
+  image_url: string | null;
+};
+
 export const mediaAPI = {
+  readLink: (url: string) => fetchAPI<MediaLink>("/media/link", { method: "POST", body: JSON.stringify({ url }) }),
   search: (q: string, kind: MediaKind | null, signal?: AbortSignal) =>
     apiClient
       .get<MediaMatch[]>("/media/search", { params: kind ? { q, kind } : { q }, signal })

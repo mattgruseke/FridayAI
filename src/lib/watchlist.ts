@@ -4,8 +4,10 @@
 
 import type { Item, WatchItem, WatchItemInput } from "@/api/client";
 import { ALL_PLATFORMS, isMediaKind, isPosterUrl, isVibe } from "@/config/entertainment";
+import { normalizeLink } from "@/config/meals";
 import type { MediaKind, Vibe } from "@/config/entertainment";
 import { removeLinksFor } from "@/lib/listRecords";
+import { readMediaLink } from "@/lib/mediaLink";
 import { searchMedia } from "@/lib/mediaSearch";
 import { recordRoutes, recordStore, text } from "@/lib/recordStore";
 import type { ParseResult } from "@/lib/recordStore";
@@ -24,6 +26,8 @@ const parseWatchItem = async (body: Record<string, unknown>): Promise<ParseResul
   if (!Array.isArray(vibes) || !vibes.every(isVibe)) return { ok: false, error: "Invalid vibes" };
   const image_url = body.image_url ?? null;
   if (image_url !== null && !isPosterUrl(image_url)) return { ok: false, error: "Invalid poster" };
+  const url = typeof body.url === "string" ? normalizeLink(body.url) : null;
+  if (url === undefined || (url && url.length > 2000)) return { ok: false, error: "That link doesn't look like a web address" };
   const done = body.done === true;
   const doneAt = typeof body.done_at === "string" && !Number.isNaN(Date.parse(body.done_at)) ? body.done_at : null;
 
@@ -35,6 +39,7 @@ const parseWatchItem = async (body: Record<string, unknown>): Promise<ParseResul
       platform: platform as string | null,
       vibes: [...new Set(vibes as Vibe[])],
       image_url: image_url as string | null,
+      url,
       notes: text(body.notes, 5000),
       done,
       done_at: done ? (doneAt ?? new Date().toISOString()) : null,
@@ -65,6 +70,7 @@ const fromOldTask = (task: OldEntertainmentTask): WatchItemInput => ({
   notes: task.notes,
   done: task.done,
   done_at: task.done ? task.completed_at : null,
+  is_private: task.is_private,
 });
 
 // One move at a time, so the sidebar and the page loading together can't copy twice.
@@ -119,9 +125,45 @@ const sameTitle = (a: string, b: string) => {
   return norm(a) === norm(b);
 };
 
+// A Brain Dump item with a link in it. Words around the link are kept as a note, and
+// "listen to" or "watch" in front says which page it's for.
+const createFromLink = async (
+  userId: string,
+  raw: string,
+  pasted: string,
+  link: string,
+  details: string | null,
+  isPrivate: boolean
+) => {
+  const found = await readMediaLink(link);
+  const words = raw.replace(pasted, " ").replace(/\s+/g, " ").trim();
+  const kind: MediaKind | null =
+    found.kind === "unsure"
+      ? null
+      : found.kind ??
+        (/^listen\b/i.test(words) ? "episode" : /^watch\b/i.test(words) || found.platform === "YouTube" ? "video" : "article");
+  const note = words.replace(/^(listen to|watch|read)\b[\s:]*/i, "");
+  return watchStore.create(userId, {
+    title: found.title ?? (note.slice(0, 500) || found.source),
+    media_kind: kind,
+    platform: found.platform,
+    vibes: [],
+    image_url: found.image_url,
+    url: link,
+    notes: details ?? (found.title && note ? note : null),
+    done: false,
+    done_at: null,
+    is_private: isPrivate,
+  });
+};
+
 // Adds a Brain Dump item to the list, filling in the poster, type and platform when a
 // search finds that exact title. A near miss isn't used: a wrong poster is worse than none.
 export const createFromDump = async (userId: string, raw: string, details: string | null, isPrivate = false) => {
+  const pasted = raw.match(/https?:\/\/\S+/i)?.[0];
+  const link = pasted && pasted.length <= 2000 ? normalizeLink(pasted) : null;
+  if (link) return createFromLink(userId, raw, pasted!, link, details, isPrivate);
+
   const { title, kind, platform } = titleFromDump(raw);
   let match = null;
   try {

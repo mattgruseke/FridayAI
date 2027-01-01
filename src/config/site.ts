@@ -39,8 +39,7 @@ export const siteConfig = {
 
   // Sidebar nav (and the mobile menu) once signed in. Profile is in the account
   // menu, and Home intake is reached from Profile. The /today, /how-friday-works and
-  // /personal-intake stubs stay out of the nav until they're built. Entertainment is
-  // put away for a later version (its page and data are kept, just not linked).
+  // /personal-intake stubs stay out of the nav until they're built.
   nav: [
     {
       label: "Home",
@@ -50,16 +49,6 @@ export const siteConfig = {
         { href: "/", label: "Dashboard", icon: "grid" },
         { href: "/brain-dump", label: "Brain Dump", icon: "inbox" },
         { href: "/calendar", label: "Calendar", icon: "calendar" },
-      ],
-    },
-    {
-      label: "House",
-      icon: "house",
-      tone: "#E07A4F",
-      items: [
-        { href: "/improvements", label: "Capital improvements", icon: "hammer" },
-        { href: "/maintenance", label: "Maintenance", icon: "wrench" },
-        { href: "/providers", label: "Service providers", icon: "phone" },
       ],
     },
     {
@@ -74,6 +63,16 @@ export const siteConfig = {
       ],
     },
     {
+      label: "House",
+      icon: "house",
+      tone: "#E07A4F",
+      items: [
+        { href: "/improvements", label: "Capital improvements", icon: "hammer" },
+        { href: "/maintenance", label: "Maintenance", icon: "wrench" },
+        { href: "/providers", label: "Service providers", icon: "phone" },
+      ],
+    },
+    {
       label: "Food",
       icon: "chefHat",
       tone: "#6BAF5B",
@@ -81,6 +80,16 @@ export const siteConfig = {
         { href: "/restaurants", label: "Restaurants", icon: "utensils" },
         { href: "/food", label: "Meals", icon: "pot" },
         { href: "/groceries", label: "Grocery list", icon: "cart" },
+      ],
+    },
+    {
+      label: "Entertainment",
+      icon: "film",
+      tone: "#A78BDA",
+      items: [
+        { href: "/entertainment/watch", label: "Watch", icon: "play" },
+        { href: "/entertainment/read", label: "Read", icon: "book" },
+        { href: "/entertainment/listen", label: "Listen", icon: "headphones" },
       ],
     },
   ] satisfies NavGroup[],

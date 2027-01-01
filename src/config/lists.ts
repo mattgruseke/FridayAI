@@ -7,7 +7,7 @@ export const LIST_INFO: Record<SortTarget, { label: string; title: string; path:
   goal: { label: "Goal", title: "Goals", path: "/goals" },
   idea: { label: "Idea", title: "Ideas", path: "/ideas" },
   note: { label: "Note", title: "Notes", path: "/notes" },
-  watch: { label: "Entertainment", title: "Entertainment", path: "/entertainment" },
+  watch: { label: "Entertainment", title: "Entertainment", path: "/entertainment/watch" },
 };
 
 // Long or multi-line Brain Dump text keeps a short title, with the whole thing as details.
@@ -52,8 +52,4 @@ export const findTarget = (
 export const ENTRY_KIND_ORDER: EntryKind[] = ["goal", "idea", "note"];
 
 // Fired after something changes the sidebar's counts, so it can fetch them again.
-// Sort targets left out of Brain Dump's "Sort into..." menu. Entertainment is put away
-// for a later version: its page and data are kept, it's just not offered.
-export const HIDDEN_SORT_TARGETS: SortTarget[] = ["watch"];
-
 export const COUNTS_EVENT = "friday:counts-changed";

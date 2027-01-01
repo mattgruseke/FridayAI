@@ -1,5 +1,6 @@
-import Entertainment from "@/views/Entertainment";
+import { redirect } from "next/navigation";
 
+// Entertainment is three pages now: Watch, Read and Listen.
 export default function Page() {
-  return <Entertainment />;
+  redirect("/entertainment/watch");
 }

@@ -36,7 +36,7 @@ const decode = (text: string) =>
   });
 
 // Some sites escape twice, so "&amp;#39;" needs two passes.
-const plain = (value: unknown) =>
+export const plain = (value: unknown) =>
   typeof value === "string" || typeof value === "number"
     ? decode(decode(String(value)).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim()
     : "";
@@ -135,7 +135,7 @@ const fromSite = (html: string): RecipeDraft | null => {
 
 // ─── Instagram and TikTok ─────────────────────────────────────────────────────
 
-const metaContent = (html: string, property: string) => {
+export const metaContent = (html: string, property: string) => {
   const tag = html.match(new RegExp(`<meta[^>]+(?:property|name)="${property}"[^>]*>`, "i"))?.[0];
   const content = tag?.match(/\bcontent="([^"]*)"/i)?.[1];
   return content == null ? null : decode(content);

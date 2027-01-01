@@ -6,7 +6,8 @@ import api, { SORT_TARGETS } from "../api/client";
 import type { DumpItem, DumpItemInput, Entry, Item, SortTarget, WatchItem } from "../api/client";
 import LinkPanel from "../components/LinkPanel";
 import { LockBadge, LockButton, useCanLock } from "../components/Lock";
-import { COUNTS_EVENT, findTarget, HIDDEN_SORT_TARGETS, LIST_INFO } from "../config/lists";
+import { SHELVES, shelfOf } from "../config/entertainment";
+import { COUNTS_EVENT, findTarget, LIST_INFO } from "../config/lists";
 import { useToast } from "../hooks/useToast";
 import { getErrorMessage } from "../lib/errors";
 import "../components/TaskList.css";
@@ -201,7 +202,7 @@ const BrainDump = () => {
       const watch = watching.find((w) => w.id === item.sorted_id);
       return {
         label: LIST_INFO.watch.label,
-        target: watch ? { title: watch.title, href: `${LIST_INFO.watch.path}#watch-${watch.id}` } : null,
+        target: watch ? { title: watch.title, href: `${SHELVES[shelfOf(watch.media_kind)].path}#watch-${watch.id}` } : null,
       };
     }
     const target = findTarget(item.sorted_as === "task" ? "task" : "entry", item.sorted_id, {
@@ -310,7 +311,7 @@ const BrainDump = () => {
                       }}
                     >
                       <option value="">{sorting === item.id ? "Sorting..." : "Sort into..."}</option>
-                      {SORT_TARGETS.filter((target) => !HIDDEN_SORT_TARGETS.includes(target)).map((target) => (
+                      {SORT_TARGETS.map((target) => (
                         <option key={target} value={target}>
                           {LIST_INFO[target].title}
                         </option>
