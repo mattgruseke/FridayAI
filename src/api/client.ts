@@ -137,6 +137,7 @@ export type Item = {
   due_on?: string | null; // YYYY-MM-DD deadline, separate from when it's scheduled; missing on older rows
   provider_id?: string | null; // the service provider it's assigned to; missing on older rows
   flag?: ItemFlag | null; // missing on older rows
+  assigned_to?: string | null; // who it's for; null or missing means either of you (supabase/task-people.sql)
   created_at: string;
   completed_at: string | null;
   sort_order: number; // lower is higher priority
@@ -211,16 +212,23 @@ export const itemsAPI = {
       notes = null,
       is_private = false,
       due_on = null,
-    }: { flag?: ItemFlag | null; notes?: string | null; is_private?: boolean; due_on?: string | null } = {}
+      assigned_to = null,
+    }: {
+      flag?: ItemFlag | null;
+      notes?: string | null;
+      is_private?: boolean;
+      due_on?: string | null;
+      assigned_to?: string | null;
+    } = {}
   ) =>
     fetchAPI<Item>("/items", {
       method: "POST",
-      body: JSON.stringify({ title, flag, notes, is_private, due_on }),
+      body: JSON.stringify({ title, flag, notes, is_private, due_on, assigned_to }),
     }),
 
   update: (
     id: string,
-    data: Partial<Pick<Item, "title" | "done" | "status" | "box" | "notes" | "scheduled_on" | "scheduled_time" | "due_on" | "provider_id" | "flag" | "is_private">> & {
+    data: Partial<Pick<Item, "title" | "done" | "status" | "box" | "notes" | "scheduled_on" | "scheduled_time" | "due_on" | "provider_id" | "flag" | "is_private" | "assigned_to">> & {
       repeat?: RepeatInput;
     }
   ) =>

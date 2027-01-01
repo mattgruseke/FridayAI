@@ -14,8 +14,7 @@ import {
 import type { DragEndEvent } from "@dnd-kit/core";
 import api, { ITEM_STATUSES } from "../api/client";
 import type { Item, ItemBox, ItemFlag, ItemStatus } from "../api/client";
-import TaskList from "../components/TaskList";
-import type { StatusFilter } from "../components/TaskList";
+import TaskList, { PersonOptions } from "../components/TaskList";
 import { formatScheduled } from "../config/familyCalendar";
 import {
   BOXES,
@@ -24,13 +23,18 @@ import {
   FLAGS,
   flagForBox,
   flagLabel,
+  isFor,
   isOverdue,
+  matchesStatus,
   needsSorting,
   NOT_CATEGORIZED,
+  peopleFor,
   SORTING_EVENT,
   STATUS_COLUMNS,
   STATUS_LABELS,
 } from "../config/tasks";
+import type { Person, StatusFilter } from "../config/tasks";
+import { usePeople } from "../hooks/usePeople";
 import { useToast } from "../hooks/useToast";
 import { useAuth } from "../contexts/AuthContext";
 import { isWaiting } from "../config/repeat";
@@ -58,6 +62,11 @@ type View = (typeof VIEWS)[number]["id"];
 const VIEW_KEY = "friday.tasks.view";
 const isView = (value: unknown): value is View => VIEWS.some((v) => v.id === value);
 const NO_FLAG = "none";
+
+// Whose tasks you're looking at, remembered on this device. Saved as "me" or "partner", not
+// a name, so it still means the right person if you both sign in on the same iPad.
+const PERSON_KEY = "friday.tasks.person";
+type PersonFilter = "all" | "me" | "partner";
 
 // ─── Cards and the zones they're dropped on ────────────────────────────────
 
@@ -157,6 +166,18 @@ const FlagSelect = ({ item, onChange }: { item: Item; onChange: (flag: ItemFlag 
   </select>
 );
 
+const PersonSelect = ({ item, people, onChange }: { item: Item; people: Person[]; onChange: (id: string | null) => void }) =>
+  people.length === 0 ? null : (
+    <select
+      className="task-card-select"
+      aria-label={`Who does ${item.title}`}
+      value={item.assigned_to ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+    >
+      <PersonOptions people={peopleFor(item, people)} />
+    </select>
+  );
+
 const StatusSelect = ({ item, onChange }: { item: Item; onChange: (status: ItemStatus) => void }) => (
   <select
     className="task-card-select"
@@ -249,7 +270,11 @@ const Tasks = () => {
   const [adding, setAdding] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
-  // Due date, Flag and Lock show beside the add box only while you're adding something.
+  const people = usePeople();
+  const [person, setPerson] = useState<PersonFilter>("all");
+  const [withEither, setWithEither] = useState(false); // also show the ones for either of you
+  const [newPerson, setNewPerson] = useState<string | null>(null); // null until one's picked
+  // Due date, Flag, Person and Lock show beside the add box only while you're adding something.
   const [addActive, setAddActive] = useState(false);
   const [askDate, setAskDate] = useState<Item | null>(null);
   const [date, setDate] = useState("");
@@ -270,6 +295,8 @@ const Tasks = () => {
     const saved = isView(fromProfile) ? fromProfile : isView(fromDevice) ? fromDevice : "list";
     setDefaultView(saved);
     if (!window.location.hash) setView(saved);
+    const savedPerson = window.localStorage.getItem(PERSON_KEY);
+    if (savedPerson === "me" || savedPerson === "partner") setPerson(savedPerson);
 
     // With repeat copies still waiting to show up: the list shows them under Coming up.
     api.items
@@ -320,7 +347,24 @@ const Tasks = () => {
     () => items.filter((i) => !i.done && !isWaiting(i, today())).sort((a, b) => a.sort_order - b.sort_order),
     [items]
   );
-  const finished = items.filter((i) => i.done);
+
+  // Until the household has loaded, or if there's only one of you, everyone's tasks show.
+  const personId = people.find((p) => (person === "me" ? p.isMe : person === "partner" && !p.isMe))?.id ?? null;
+  const showsPerson = (item: Item) => isFor(item, personId, withEither);
+  const shown = open.filter(showsPerson);
+  const finished = items.filter((i) => i.done && showsPerson(i));
+
+  const choosePerson = (next: PersonFilter) => {
+    setPerson(next);
+    setWithEither(false);
+    setNewPerson(null);
+    window.localStorage.setItem(PERSON_KEY, next);
+  };
+
+  // A new task is for whoever you're looking at, unless you say otherwise. A private one
+  // can only be yours.
+  const wantedPerson = newPerson ?? personId ?? "";
+  const addFor = lockNew && !people.some((p) => p.isMe && p.id === wantedPerson) ? "" : wantedPerson;
 
   // Shows the change right away, and puts it back if it doesn't save.
   const patch = async (item: Item, changes: Partial<Item>, payload: Parameters<typeof api.items.update>[1]) => {
@@ -344,6 +388,8 @@ const Tasks = () => {
       showToast(getErrorMessage(err), "error");
     }
   };
+
+  const assign = (item: Item, assigned_to: string | null) => patch(item, { assigned_to }, { assigned_to });
 
   const setFlag = (item: Item, flag: ItemFlag | null) => {
     if ((item.flag ?? null) !== flag) patch(item, { flag }, { flag });
@@ -411,8 +457,15 @@ const Tasks = () => {
         flag: newFlag === NO_FLAG ? null : (newFlag as ItemFlag),
         is_private: lockNew,
         due_on: newDue || null,
+        assigned_to: addFor || null,
       });
       setItems((prev) => [...prev, created]);
+      // Added for someone you're not looking at: bring it into view, so it doesn't seem lost.
+      if (!showsPerson(created)) {
+        if (created.assigned_to) setPerson("all");
+        else setWithEither(true);
+      }
+      setNewPerson(null);
       setTitle("");
       setLockNew(false);
       setNewFlag(NO_FLAG);
@@ -428,8 +481,22 @@ const Tasks = () => {
   const boxCard = (item: Item) => (
     <TaskCard key={item.id} item={item} onToggle={toggleDone} onOpen={openInList}>
       <FlagSelect item={item} onChange={(flag) => setFlag(item, flag)} />
+      <PersonSelect item={item} people={people} onChange={(id) => assign(item, id)} />
       <div className="task-card-status">{STATUS_LABELS[item.status]}</div>
     </TaskCard>
+  );
+
+  // Looking at one person's tasks leaves out the ones for either of you, so say how many.
+  const either = open.filter((i) => !i.assigned_to && (view !== "list" || matchesStatus(i, filter))).length;
+  const eitherLine = personId && either > 0 && (
+    <button type="button" className="tasks-either" aria-expanded={withEither} onClick={() => setWithEither((w) => !w)}>
+      {withEither
+        ? `Hide the ${either} for either of you`
+        : `${either} more ${either === 1 ? "is" : "are"} for either of you`}
+      <span className={`task-chevron${withEither ? " task-chevron--open" : ""}`} aria-hidden="true">
+        ›
+      </span>
+    </button>
   );
 
   const finishedList = (
@@ -475,6 +542,24 @@ const Tasks = () => {
           <div className="section-header tasks-header">
             <span>Tasks</span>
             <div className="tasks-toolbar">
+              {people.length > 0 && (
+                <div className="view-toggle tasks-people" role="group" aria-label="Whose tasks">
+                  {[
+                    { id: "all" as const, label: "Everyone" },
+                    ...people.map((p) => ({ id: p.isMe ? ("me" as const) : ("partner" as const), label: p.isMe ? "Mine" : p.name })),
+                  ].map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={person === p.id ? "view-toggle--active" : undefined}
+                      aria-pressed={person === p.id}
+                      onClick={() => choosePerson(p.id)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="view-toggle" role="group" aria-label="Task view">
                 {VIEWS.map((v) => (
                   <button
@@ -495,11 +580,11 @@ const Tasks = () => {
                   value={filter}
                   onChange={(e) => setFilter(e.target.value as StatusFilter)}
                 >
-                  <option value="all">All {open.length}</option>
-                  <option value="overdue">Overdue {open.filter(isOverdue).length}</option>
+                  <option value="all">All {shown.length}</option>
+                  <option value="overdue">Overdue {shown.filter(isOverdue).length}</option>
                   {ITEM_STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {STATUS_LABELS[s]} {open.filter((i) => i.status === s).length}
+                      {STATUS_LABELS[s]} {shown.filter((i) => i.status === s).length}
                     </option>
                   ))}
                 </select>
@@ -546,6 +631,16 @@ const Tasks = () => {
                   </option>
                 ))}
               </select>
+              {people.length > 0 && (
+                <select
+                  className="input tasks-add-select"
+                  aria-label="Who's doing it"
+                  value={addFor}
+                  onChange={(e) => setNewPerson(e.target.value)}
+                >
+                  <PersonOptions people={peopleFor({ is_private: lockNew }, people)} />
+                </select>
+              )}
               <LockButton locked={lockNew} onToggle={() => setLockNew((l) => !l)} />
             </div>
           </form>
@@ -597,6 +692,14 @@ const Tasks = () => {
               emptyHint="Add one above to get started."
               filter={filter}
               onFilter={setFilter}
+              people={people}
+              personId={personId}
+              showsPerson={showsPerson}
+              onReveal={(item) => {
+                // The names may not have loaded yet, so go by what's saved.
+                if (person !== "all" && !(personId && showsPerson(item))) setPerson("all");
+              }}
+              afterOpen={eitherLine}
             />
           )}
 
@@ -605,7 +708,7 @@ const Tasks = () => {
               <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
                 <div className="task-boxes">
                   {BOXES.map((b) => {
-                    const cards = open.filter((i) => boxFor(i) === b.id);
+                    const cards = shown.filter((i) => boxFor(i) === b.id);
                     return (
                       <DropZone key={b.id} id={`box:${b.id}`} className={`task-zone--toned task-tone--${b.id}`} title={b.label} hint={b.hint} count={cards.length} empty="Nothing here">
                         {cards.map(boxCard)}
@@ -617,13 +720,14 @@ const Tasks = () => {
                     className="task-zone--unsorted"
                     title={NOT_CATEGORIZED}
                     hint="Flag each one, or drag it into a box"
-                    count={open.filter((i) => !boxFor(i)).length}
+                    count={shown.filter((i) => !boxFor(i)).length}
                     empty="All flagged"
                   >
-                    {open.filter((i) => !boxFor(i)).map(boxCard)}
+                    {shown.filter((i) => !boxFor(i)).map(boxCard)}
                   </DropZone>
                 </div>
               </DndContext>
+              {eitherLine}
               {finishedList}
             </>
           )}
@@ -633,12 +737,13 @@ const Tasks = () => {
               <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
                 <div className="task-board">
                   {STATUS_COLUMNS.map((c) => {
-                    const cards = open.filter((i) => i.status === c.id);
+                    const cards = shown.filter((i) => i.status === c.id);
                     return (
                       <DropZone key={c.id} id={`status:${c.id}`} className={`task-zone--toned task-tone--${c.id}`} title={c.label} hint={c.hint} count={cards.length} empty="Nothing here">
                         {cards.map((item) => (
                           <TaskCard key={item.id} item={item} onToggle={toggleDone} onOpen={openInList}>
                             <StatusSelect item={item} onChange={(next) => moveToStatus(item, next)} />
+                            <PersonSelect item={item} people={people} onChange={(id) => assign(item, id)} />
                             <div className={`task-card-status${item.flag ? "" : " task-card-status--unsorted"}`}>
                               {item.flag ? `${flagLabel(item.flag)} · ${boxLabel(boxFor(item))}` : "No flag yet"}
                             </div>
@@ -649,6 +754,7 @@ const Tasks = () => {
                   })}
                 </div>
               </DndContext>
+              {eitherLine}
               {finishedList}
             </>
           )}

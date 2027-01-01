@@ -67,7 +67,7 @@ export const repeatColumns = (repeat: RepeatInput, due: string | null, today: st
 };
 
 // The next copy of a task just checked off on `doneOn`. It keeps the name, notes, flag,
-// lock, provider and place in the list; a booked time moves along with the due date.
+// lock, person, provider and place in the list; a booked time moves along with the due date.
 const nextCopy = (item: Item, doneOn: string, today: string): Partial<Item> => {
   const rule = ruleOf(item)!;
   const due = nextDue(rule, item.due_on ?? null, doneOn);
@@ -80,6 +80,7 @@ const nextCopy = (item: Item, doneOn: string, today: string): Partial<Item> => {
     flag: item.flag ?? null,
     is_private: !!item.is_private,
     provider_id: item.provider_id ?? null,
+    ...(item.assigned_to ? { assigned_to: item.assigned_to } : {}),
     sort_order: item.sort_order,
     status: scheduled_on ? "scheduled" : "not_started",
     due_on: due,

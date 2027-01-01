@@ -73,6 +73,21 @@ export const boxFor = (item: Pick<Item, "flag" | "due_on" | "done" | "box">): It
 export const flagForBox = (box: ItemBox | null | undefined): ItemFlag | null =>
   box === "urgent_important" ? "must" : box === "important" ? "nice" : box ? "someday" : null;
 
+// ─── People ────────────────────────────────────────────────────────────────
+// A task is for one of you, or for either of you (assigned_to is empty).
+
+export type Person = { id: string; name: string; isMe: boolean };
+
+export const EITHER_LABEL = "Either of us";
+
+// Whether a task shows when looking at one person's tasks. No person means everyone's.
+export const isFor = (item: Pick<Item, "assigned_to">, personId: string | null, withEither: boolean) =>
+  !personId || item.assigned_to === personId || (withEither && !item.assigned_to);
+
+// Who a task can be given to. Nobody else can see a private one, so it can only be yours.
+export const peopleFor = (item: Pick<Item, "is_private">, people: Person[]) =>
+  item.is_private ? people.filter((p) => p.isMe) : people;
+
 // ─── Statuses ──────────────────────────────────────────────────────────────
 
 export const STATUS_LABELS: Record<ItemStatus, string> = {
@@ -88,6 +103,12 @@ export const STATUS_COLUMNS: { id: ItemStatus; label: string; hint: string }[] =
   { id: "in_progress", label: STATUS_LABELS.in_progress, hint: "Reached out, no date yet" },
   { id: "scheduled", label: STATUS_LABELS.scheduled, hint: "It's on the calendar" },
 ];
+
+// What the list is narrowed to.
+export type StatusFilter = ItemStatus | "all" | "overdue";
+
+export const matchesStatus = (item: Item, filter: StatusFilter) =>
+  filter === "all" || (filter === "overdue" ? isOverdue(item) : item.status === filter);
 
 // Open tasks still to flag; the sidebar shows the count.
 // Repeat copies still waiting to show up don't count.

@@ -253,6 +253,39 @@ body.dark-mode .task-flag--nice {
   outline-offset: 1px;
 }
 
+/* Who it's for, after the status pill (PersonChip). Muted until someone's picked. */
+.task-due-wrap + .task-due-wrap .task-person {
+  margin-left: 6px;
+}
+
+.task-person {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  color: var(--muted-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.task-person--set {
+  border-style: solid;
+  border-color: var(--muted-dim);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.task-due-wrap:hover .task-person {
+  border-color: var(--accent);
+}
+
+.task-due-wrap:has(select.task-due-input:focus-visible) .task-person {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* Invisible, but sits over the chip so clicks and taps land on the real date field. */
 .task-due-input {
   position: absolute;

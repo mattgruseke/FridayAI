@@ -26,6 +26,12 @@ const isBox = (value: unknown): value is ItemBox => ITEM_BOXES.includes(value as
 
 const isFlag = (value: unknown): value is ItemFlag => ITEM_FLAGS.includes(value as ItemFlag);
 
+// Someone's id, or null for "either of us". The database checks they're in the household.
+const PERSON = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const isPerson = (value: unknown): value is string | null =>
+  value === null || (typeof value === "string" && PERSON.test(value));
+const PRIVATE_IS_YOURS = "A private task can only be yours. Share it first to give it to someone else.";
+
 // Tasks. Row-level security on `items` (supabase/schema.sql) limits every query
 // to the signed-in person's household, so partners share one list. user_id on a
 // row is who added it.
@@ -65,13 +71,13 @@ export async function GET(request: Request) {
 
 // POST /api/items
 // Body: { title: string, flag?: ItemFlag | null, notes?: string | null, is_private?: boolean,
-//         due_on?: string | null }
+//         due_on?: string | null, assigned_to?: string | null }
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { user, errorResponse } = await requireUser();
   if (errorResponse) return errorResponse;
 
-  const { title, flag = null, notes = null, is_private = false, due_on = null } = await request.json();
+  const { title, flag = null, notes = null, is_private = false, due_on = null, assigned_to = null } = await request.json();
   if (typeof title !== "string" || !title.trim()) {
     return jsonResponse({ message: "Title is required" }, 400);
   }
@@ -84,6 +90,10 @@ export async function POST(request: Request) {
   }
 
   if (due_on !== null && !isRealDate(due_on)) return jsonResponse({ message: "Invalid date" }, 400);
+  if (!isPerson(assigned_to)) return jsonResponse({ message: "Invalid person" }, 400);
+  if (is_private === true && assigned_to && assigned_to !== user!.id) {
+    return jsonResponse({ message: PRIVATE_IS_YOURS }, 400);
+  }
 
   try {
     return jsonResponse(
@@ -93,6 +103,7 @@ export async function POST(request: Request) {
         notes: notes?.trim() || null,
         isPrivate: is_private === true,
         dueOn: due_on,
+        assignedTo: assigned_to,
       }),
       201
     );
@@ -105,7 +116,8 @@ export async function POST(request: Request) {
 // Body: { title?: string, done?: boolean, status?: ItemStatus, notes?: string | null,
 //         scheduled_on?: string | null, scheduled_time?: string | null,
 //         due_on?: string | null, provider_id?: string | null, flag?: ItemFlag | null,
-//         is_private?: boolean, repeat?: RepeatInput, today?: YYYY-MM-DD }
+//         is_private?: boolean, assigned_to?: string | null, repeat?: RepeatInput,
+//         today?: YYYY-MM-DD }
 // scheduled_time is read along with scheduled_on, since a time needs a date.
 // Checking off a repeating task also makes its next copy (returned as `spawned`);
 // un-checking it takes that copy back (its id returned as `removed_id`).
@@ -172,11 +184,23 @@ export async function PUT(request: Request) {
     }
     update.provider_id = providerId;
   }
-  // Repeats: these need the task as it is now.
+  if ("assigned_to" in payload) {
+    if (!isPerson(payload.assigned_to)) return jsonResponse({ message: "Invalid person" }, 400);
+    update.assigned_to = payload.assigned_to;
+  }
+  // Repeats, people and locks: these need the task as it is now.
   const today = todayFrom(payload.today);
   const touchesRepeat = "repeat" in payload || "due_on" in update || "done" in update;
-  const current = touchesRepeat ? await getTask(id).catch(() => null) : null;
-  if (touchesRepeat && !current) return jsonResponse({ message: "Not found" }, 404);
+  const needsCurrent = touchesRepeat || "assigned_to" in update || update.is_private === true;
+  const current = needsCurrent ? await getTask(id).catch(() => null) : null;
+  if (needsCurrent && !current) return jsonResponse({ message: "Not found" }, 404);
+
+  // Nobody else can see a private task, so locking one takes your partner's name off it.
+  if (current && (update.is_private ?? current.is_private)) {
+    const addedBy = current.user_id ?? user!.id;
+    if (update.assigned_to && update.assigned_to !== addedBy) return jsonResponse({ message: PRIVATE_IS_YOURS }, 400);
+    if (!("assigned_to" in update) && current.assigned_to && current.assigned_to !== addedBy) update.assigned_to = null;
+  }
 
   if ("repeat" in payload) {
     const parsed = parseRepeat(payload.repeat);

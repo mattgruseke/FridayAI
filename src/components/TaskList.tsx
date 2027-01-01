@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import Link from "next/link";
 import {
   closestCenter,
@@ -28,13 +28,16 @@ import { PROVIDER_CATEGORIES } from "../config/homeManagerIntake";
 import {
   boxFor,
   boxLabel,
+  EITHER_LABEL,
   FLAGS,
   flagLabel,
   isPressing,
-  isOverdue,
   isUrgent,
+  matchesStatus,
+  peopleFor,
   STATUS_LABELS,
 } from "../config/tasks";
+import type { Person, StatusFilter } from "../config/tasks";
 import { getErrorMessage } from "../lib/errors";
 import LinkPanel from "./LinkPanel";
 import RepeatField from "./RepeatField";
@@ -44,8 +47,6 @@ import type { ToastAction } from "../hooks/useToast";
 import "./TaskList.css";
 
 const STATUSES = Object.keys(STATUS_LABELS) as ItemStatus[];
-
-export type StatusFilter = ItemStatus | "all" | "overdue";
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -231,6 +232,47 @@ const StatusChip = ({
   </span>
 );
 
+// Who a task is for, next to its status. Like the flag, a native picker sits over the chip.
+// Only shown when there are two of you.
+const PersonChip = ({
+  item,
+  people,
+  onPerson,
+}: {
+  item: Item;
+  people: Person[];
+  onPerson: RowActions["onPerson"];
+}) => {
+  const person = people.find((p) => p.id === item.assigned_to);
+  if (people.length === 0 || (item.done && !person)) return null;
+  return (
+    <span className="task-due-wrap" onClick={(e) => e.stopPropagation()}>
+      <span className={`task-person${person ? " task-person--set" : ""}`} aria-hidden="true">
+        {person?.name ?? EITHER_LABEL}
+      </span>
+      <select
+        className="task-due-input"
+        aria-label={`For ${person?.name ?? "either of you"}. Change who does ${item.title}`}
+        value={person?.id ?? ""}
+        onChange={(e) => onPerson(item, e.target.value || null)}
+      >
+        <PersonOptions people={peopleFor(item, people)} />
+      </select>
+    </span>
+  );
+};
+
+export const PersonOptions = ({ people }: { people: Person[] }) => (
+  <>
+    <option value="">{EITHER_LABEL}</option>
+    {people.map((p) => (
+      <option key={p.id} value={p.id}>
+        {p.name}
+      </option>
+    ))}
+  </>
+);
+
 // All the statuses as buttons, plus Done, inside an opened task.
 const StatusButtons = ({
   item,
@@ -278,6 +320,8 @@ type RowActions = {
   onFlag: (item: Item, flag: ItemFlag | null) => void;
   onSchedule: (item: Item, date: string | null, time: string | null) => void;
   onProvider: (item: Item, providerId: string | null) => void;
+  onPerson: (item: Item, personId: string | null) => void;
+  people: Person[];
   providers: ServiceProvider[];
   onDue: (item: Item, date: string | null) => void;
   onRepeat: (item: Item, repeat: RepeatInput) => void;
@@ -364,6 +408,8 @@ const TaskDetails = ({
   onToggle,
   onDelete,
   providers,
+  onPerson,
+  people,
   onClose,
 }: {
   item: Item;
@@ -375,6 +421,8 @@ const TaskDetails = ({
   onToggle: RowActions["onToggle"];
   onDelete: RowActions["onDelete"];
   providers: ServiceProvider[];
+  onPerson: RowActions["onPerson"];
+  people: Person[];
   onClose: () => void;
 }) => {
   const savedTime = item.scheduled_time ? normalizeTime(item.scheduled_time) : "";
@@ -426,6 +474,15 @@ const TaskDetails = ({
           }}
         />
       </label>
+      {people.length > 0 && (
+        <label className="task-field">
+          <span className="task-field-label">Who&apos;s doing it</span>
+          <select className="input" value={item.assigned_to ?? ""} onChange={(e) => onPerson(item, e.target.value || null)}>
+            <PersonOptions people={peopleFor(item, people)} />
+          </select>
+          {item.is_private && <span className="item-meta">Private tasks can only be yours.</span>}
+        </label>
+      )}
       <div className="task-schedule">
         <label className="task-field">
           <span className="task-field-label">Scheduled for</span>
@@ -496,6 +553,8 @@ const RowBody = ({
   onSchedule,
   onProvider,
   providers,
+  onPerson,
+  people,
   onDue,
   onRepeat,
   onDelete,
@@ -567,7 +626,13 @@ const RowBody = ({
             </span>
           ),
         ].filter(Boolean);
-        const chip = !item.done && <StatusChip item={item} onStatus={onStatus} onExpand={onExpand} />;
+        const named = people.length > 0 && (!item.done || people.some((p) => p.id === item.assigned_to));
+        const chip = (!item.done || named) && (
+          <>
+            {!item.done && <StatusChip item={item} onStatus={onStatus} onExpand={onExpand} />}
+            {named && <PersonChip item={item} people={people} onPerson={onPerson} />}
+          </>
+        );
         if (!chip && parts.length === 0) return null;
         return (
           <div className="item-meta task-meta" onClick={() => onExpand(expandedId === item.id ? null : item.id)}>
@@ -593,6 +658,8 @@ const RowBody = ({
         onToggle={onToggle}
         onDelete={onDelete}
         providers={providers}
+        onPerson={onPerson}
+        people={people}
         onClose={() => onExpand(null)}
       />
     )}
@@ -667,11 +734,17 @@ type TaskListProps = {
   // Which statuses show; the picker is in the Tasks page's toolbar.
   filter: StatusFilter;
   onFilter: (filter: StatusFilter) => void;
+  // Whose tasks show, from the same toolbar; empty people means there's only one of you.
+  people: Person[];
+  personId: string | null; // null shows everyone's
+  showsPerson: (item: Item) => boolean;
+  onReveal: (item: Item) => void; // a link to a task the person filter might hide
+  afterOpen?: ReactNode; // under the open tasks
 };
 
 // Open items, in priority order and drag-to-reorder, above a collapsible list
 // of finished ones. One list: flags and due dates mark what matters, not sections.
-const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: TaskListProps) => {
+const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter, people, personId, showsPerson, onReveal, afterOpen }: TaskListProps) => {
   const [showFinished, setShowFinished] = useState(false);
   const [showComingUp, setShowComingUp] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -689,6 +762,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
       const item = target ? items.find((i) => i.id === target) : undefined;
       if (!item) return;
       onFilter("all");
+      onReveal(item);
       setExpandedId(item.id);
       if (item.done) setShowFinished(true);
       if (isWaiting(item, today())) setShowComingUp(true);
@@ -710,20 +784,26 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
   // Repeat copies wait under "Coming up" until shortly before they're due.
   const now = today();
   const comingUp = items
-    .filter((i) => isWaiting(i, now))
+    .filter((i) => isWaiting(i, now) && (showsPerson(i) || i.id === expandedId))
     .sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""));
   const open = items.filter((i) => !i.done && !isWaiting(i, now)).sort((a, b) => a.sort_order - b.sort_order);
-  const finished = items.filter((i) => i.done).sort((a, b) => completedTime(b) - completedTime(a));
+  const finished = items.filter((i) => i.done && (showsPerson(i) || i.id === expandedId)).sort((a, b) => completedTime(b) - completedTime(a));
 
-  // An opened task stays put when its status changes, so picking Scheduled while
+  // An opened task stays put when its status or person changes, so picking Scheduled while
   // filtered to something else can still ask for a date.
-  const visible = open.filter(
-    (i) =>
-      filter === "all" || (filter === "overdue" ? isOverdue(i) : i.status === filter) || i.id === expandedId
-  );
+  const visible = open.filter((i) => (showsPerson(i) && matchesStatus(i, filter)) || i.id === expandedId);
+  const openCount = open.filter(showsPerson).length;
 
   // Numbered by each row's place among all open items, even with a filter on.
   const priorities = visible.map((i) => open.indexOf(i) + 1);
+
+  // Switching to someone's tasks closes an opened one that isn't theirs, which would
+  // otherwise stay in the list.
+  useEffect(() => {
+    const opened = items.find((i) => i.id === expandedId);
+    if (opened && !showsPerson(opened)) setExpandedId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [personId]);
 
   // A new task might not match the filter, which would look like it never saved.
   const itemCount = useRef(items.length);
@@ -792,7 +872,16 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
   const handleStatus = (item: Item, status: ItemStatus) =>
     saveChanges(item, { status, done: false, completed_at: null }, { status, done: false });
 
-  const handleEdit = (item: Item, edit: Partial<ItemEdit>) => saveChanges(item, edit, edit);
+  const handleEdit = (item: Item, edit: Partial<ItemEdit>) => {
+    // Nobody else can see a private task, so locking one takes your partner's name off it.
+    const partner = edit.is_private && people.find((p) => p.id === item.assigned_to && !p.isMe);
+    if (!partner) return saveChanges(item, edit, edit);
+    const changes = { ...edit, assigned_to: null };
+    showToast(`Private now, so it's no longer assigned to ${partner.name}.`, "info");
+    return saveChanges(item, changes, changes);
+  };
+
+  const handlePerson = (item: Item, assigned_to: string | null) => saveChanges(item, { assigned_to }, { assigned_to });
 
   const handleFlag = (item: Item, flag: ItemFlag | null) => saveChanges(item, { flag }, { flag });
 
@@ -896,6 +985,8 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
     onSchedule: handleSchedule,
     onProvider: handleProvider,
     providers,
+    onPerson: handlePerson,
+    people,
     onDue: handleDue,
     onRepeat: handleRepeat,
     onDelete: handleDelete,
@@ -906,7 +997,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
   return (
     <>
       <div className="task-heading">
-        Open Items <span className="task-count">{open.length}</span>
+        Open Items <span className="task-count">{openCount}</span>
       </div>
       {open.length === 0 ? (
         <div className="list-item">
@@ -920,7 +1011,7 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
       ) : visible.length === 0 ? (
         <div className="list-item">
           <div className="item-content">
-            <div className="item-title muted">{filter === "overdue" ? "Nothing overdue" : "No open items match this filter"}</div>
+            <div className="item-title muted">{filter === "overdue" ? "Nothing overdue" : openCount === 0 ? "Nothing assigned here yet" : "No open items match this filter"}</div>
           </div>
         </div>
       ) : (
@@ -939,6 +1030,8 @@ const TaskList = ({ items, setItems, showToast, emptyHint, filter, onFilter }: T
           </SortableContext>
         </DndContext>
       )}
+
+      {afterOpen}
 
       {comingUp.length > 0 && (
         <>

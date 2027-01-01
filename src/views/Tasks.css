@@ -319,11 +319,28 @@ body.dark-mode .task-tone--urgent {
 
 .tasks-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-family: var(--font);
   font-size: 13px;
   font-weight: 400;
+}
+
+/* "6 more are for either of you", under one person's tasks. */
+.tasks-either {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font-family: var(--font);
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .tasks-tool {
@@ -401,9 +418,19 @@ body.dark-mode .task-tone--urgent {
     min-width: 0;
   }
 
+  /* Whose tasks: a line of its own, so the rest still fits in one. */
+  .tasks-people {
+    display: flex;
+    flex-basis: 100%;
+  }
+
+  .tasks-people button {
+    flex: 1;
+  }
+
   /* Gives way first, so the ⋯ menu stays on screen. */
   .tasks-filter {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-width: 0;
   }
 

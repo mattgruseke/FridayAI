@@ -6,6 +6,8 @@ import api from "../api/client";
 import type { DumpItem, Entry, Item, MaintenanceItem, MaintenanceService } from "../api/client";
 import { COUNTS_EVENT } from "../config/lists";
 import { addMonths, dueState, formatDate } from "../config/homeRecords";
+import { isFor } from "../config/tasks";
+import { useAuth } from "../contexts/AuthContext";
 import "./WeekCards.css";
 
 // Dashboard widgets that aren't about the week: top tasks, home upkeep, goals and the
@@ -52,7 +54,9 @@ function useLoad<T>(load: () => Promise<T>, reloadOn?: string) {
 // ── Top tasks: open tasks in priority order ──
 export const TasksCard = () => {
   const { value: items, failed } = useLoad<Item[]>(() => api.items.getAll());
-  const open = (items ?? []).filter((i) => !i.done);
+  const { user } = useAuth();
+  // Yours and the ones for either of you; your partner's are on their own Dashboard.
+  const open = (items ?? []).filter((i) => !i.done && isFor(i, user?.id ?? null, true));
   return (
     <Card title="Top tasks" more={{ href: "/tasks", label: "Tasks" }}>
       {failed ? (
@@ -61,7 +65,7 @@ export const TasksCard = () => {
         <Note>Loading…</Note>
       ) : open.length === 0 ? (
         <Note>
-          Nothing open. <Link href="/tasks">Add a task →</Link>
+          Nothing open for you. <Link href="/tasks">Add a task →</Link>
         </Note>
       ) : (
         <>
